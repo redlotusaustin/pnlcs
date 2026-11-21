@@ -4136,6 +4136,11 @@ return [
     'settings.test_email_mail_off' => 'Die Test-E-Mail wurde nicht gesendet: Ausgehende E-Mails sind auf dieser Seite ausgeschaltet.',
     'settings.test_email_cancelled' => 'Die Test-E-Mail wurde nicht gesendet: Ein E-Mail-Hook hat sie abgebrochen.',
     'server_sync' => [
+        'link_placeholder' => 'Bestehender Service #',
+        'link_help' => 'Wählen Sie einen bestehenden Service, statt für dieses Konto einen neuen anzulegen.',
+        'linked' => ':count Konten mit bestehenden Services verknüpft.',
+        'service_already_linked' => 'Service #:id ist bereits mit einem Konto verknüpft.',
+        'service_other_server' => 'Service #:id ist Server #:server zugewiesen und kann daher nicht mit einem Konto auf diesem Server verknüpft werden. Verschieben Sie den Service zuerst.',
         'button' => 'Konten abgleichen',
         'title' => 'Konten auf :name',
         'back' => 'Zurück zu den Servern',
