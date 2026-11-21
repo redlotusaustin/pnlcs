@@ -3520,6 +3520,8 @@ return [
     'custom_fields.type_textarea' => '长文本',
     'terminated' => '已终止',
     'ticket_departments' => [
+        'import_protocol_unknown' => '该协议不由面板或任何已启用的模块提供。',
+        'import_protocol_unavailable' => '不可用',
         'email_hint_text' => '（客户来信的地址；用于导入邮件）',
     ],
     'ticket_departments.import_allow_unknown' => '接受未知发件人的邮件（将创建不关联客户账户的工单）',

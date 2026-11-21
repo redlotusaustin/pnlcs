@@ -3520,6 +3520,8 @@ return [
     'custom_fields.type_textarea' => 'Langer Text',
     'terminated' => 'Beendet',
     'ticket_departments' => [
+        'import_protocol_unknown' => 'Dieses Protokoll wird weder vom Panel noch von einem aktiven Modul bereitgestellt.',
+        'import_protocol_unavailable' => 'Nicht verfügbar',
         'email_hint_text' => ' (die Adresse, an die Kunden schreiben; für den Import ihrer E-Mails)',
     ],
     'ticket_departments.import_allow_unknown' => 'Akzeptieren Sie E-Mails von unbekannten Absendern (erstellt ein Ticket ohne Kundenkonto)',

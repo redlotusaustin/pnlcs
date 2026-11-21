@@ -3520,6 +3520,8 @@ return [
     'custom_fields.type_textarea' => 'Long Text',
     'terminated' => 'Terminated',
     'ticket_departments' => [
+        'import_protocol_unknown' => 'This protocol is not provided by the panel or any active module.',
+        'import_protocol_unavailable' => 'Unavailable',
         'email_hint_text' => ' (the address customers write to; used to import their mail)',
     ],
     'ticket_departments.import_allow_unknown' => 'Accept mail from unknown senders (creates ticket without a client account)',

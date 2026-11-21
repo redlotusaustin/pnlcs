@@ -3446,6 +3446,8 @@ return [
     'custom_fields.type_textarea' => 'Uzun Metin',
     'terminated' => 'Sonlandırılmış',
     'ticket_departments' => [
+        'import_protocol_unknown' => 'Bu protokol panel veya etkin bir modül tarafından sağlanmıyor.',
+        'import_protocol_unavailable' => 'Kullanılamıyor',
         'email_hint_text' => ' (müşterilerin yazdığı adres; gelen e-postaları içe aktarmak için)',
     ],
     'ticket_departments.import_allow_unknown' => 'Bilinmeyen göndericilerden e-posta kabul et (müşteri hesabı olmadan destek talebi açar)',

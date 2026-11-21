@@ -3520,6 +3520,8 @@ return [
     'custom_fields.type_textarea' => 'Długi tekst',
     'terminated' => 'Zakończony',
     'ticket_departments' => [
+        'import_protocol_unknown' => 'Ten protokół nie jest dostępny w panelu ani w żadnym aktywnym module.',
+        'import_protocol_unavailable' => 'Niedostępny',
         'email_hint_text' => ' (adres, na który piszą klienci; służy do importu ich wiadomości)',
     ],
     'ticket_departments.import_allow_unknown' => 'Akceptuj pocztę od nieznanych nadawców (tworzy zgłoszenie bez konta klienta)',
