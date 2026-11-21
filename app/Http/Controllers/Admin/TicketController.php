@@ -114,13 +114,22 @@ class TicketController extends Controller
 
     public function reply(Request $request, Ticket $ticket)
     {
-        $validated = $request->validate(['message' => 'required|string']);
-        $ticket->replies()->create([
+        $validated = $request->validate([
+            'message' => 'required|string',
+            // The rule the client area applies to a customer's upload.
+            'attachment' => 'nullable|file|max:10240|mimes:jpg,png,gif,pdf,doc,docx,txt,zip',
+        ]);
+        $reply = $ticket->replies()->create([
             'message' => $validated['message'],
             'admin' => auth('admin')->user()->username,
         ]);
+        if ($request->hasFile('attachment')) {
+            $reply->update([
+                'attachment' => $request->file('attachment')->store("ticket-attachments/{$ticket->id}", 'local'),
+            ]);
+        }
         $ticket->recordReply('Answered');
-        event(new TicketReplied($ticket, $validated['message'], true));
+        event(new TicketReplied($ticket->fresh(), $validated['message'], true, $reply->id));
 
         return back()->with('success', __('admin.messages.reply_added'));
     }

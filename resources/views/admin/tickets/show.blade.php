@@ -133,7 +133,7 @@
 <div class="card" style="margin-bottom:15px;">
     <div class="card-header"><strong>{{ __('admin.tickets.add_reply') }}</strong></div>
     <div class="card-body">
-        <form method="POST" action="{{ route('admin.tickets.reply', $ticket) }}">
+        <form method="POST" action="{{ route('admin.tickets.reply', $ticket) }}" enctype="multipart/form-data">
             @csrf
             @php $predefined = \App\Models\TicketPredefinedCategory::with(['replies' => fn ($q) => $q->orderBy('name')])->orderBy('name')->get()->filter(fn ($c) => $c->replies->isNotEmpty()); @endphp
             @if($predefined->isNotEmpty())
@@ -154,6 +154,9 @@
             @endif
             <div class="form-group">
                 <textarea name="message" rows="6" required placeholder="{{ __('admin.tickets.reply_placeholder') }}" class="form-control"></textarea>
+            </div>
+            <div class="form-group">
+                <input type="file" name="attachment" class="form-control" style="padding:4px;">
             </div>
             <div style="display:flex;gap:8px;margin-top:8px;">
                 <button type="submit" class="btn btn-primary">{{ __('admin.tickets.send_reply') }}</button>
