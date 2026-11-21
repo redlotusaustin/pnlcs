@@ -8,12 +8,15 @@
 </div>
 
 @php
-    $adminTabs = ['' => __('common.form.all')] + collect(['open', 'answered', 'customer-reply', 'closed', 'on hold'])->mapWithKeys(fn ($v) => [$v => status_label($v)])->all();
+    // "" is the default view: tickets still in play (ticket_statuses.show_active
+    // via stillOpen). "all" lifts the filter; the rest match one status exactly.
+    $adminTabs = ['' => __('admin.active'), 'all' => __('common.form.all')] + collect(['open', 'answered', 'customer-reply', 'closed', 'on hold'])->mapWithKeys(fn ($v) => [$v => status_label($v)])->all();
     $adminQuery = [];
+    $adminActive = request()->filled('status') ? request('status') : '';
 @endphp
 
 <!-- Status Filter Tabs -->
-<x-status-tabs :items="$adminTabs" :active="request('status', '')" :route="'admin.tickets.index'" :query="$adminQuery">
+<x-status-tabs :items="$adminTabs" :active="$adminActive" :route="'admin.tickets.index'" :query="$adminQuery">
     <a href="{{ request()->boolean('guests') ? route('admin.tickets.index', request()->except('guests', 'page')) : route('admin.tickets.index', array_merge(request()->except('page'), ['guests' => 1])) }}"
        style="margin-left:auto;align-self:center;font-size:12px;text-decoration:none;padding:4px 10px;border-radius:12px;border:1px solid {{ request()->boolean('guests') ? '#1a4d80' : '#ddd' }};color:{{ request()->boolean('guests') ? '#1a4d80' : '#666' }};">
         <i class="fas fa-user-slash"></i> {{ __('admin.tickets.only_guests') }}

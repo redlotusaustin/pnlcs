@@ -33,7 +33,7 @@ it('sorts the client list by each offered heading', function () {
     $anna = Client::factory()->create(['first_name' => 'Anna', 'last_name' => 'Zee', 'company_name' => 'Zulu Ltd', 'status' => 'inactive', 'created_at' => now()->subDays(1)]);
     $bert = Client::factory()->create(['first_name' => 'Bert', 'last_name' => 'Abe', 'company_name' => 'Alpha Ltd', 'status' => 'active', 'created_at' => now()->subDays(3)]);
 
-    $get = fn (array $q) => $this->actingAs($admin, 'admin')->get(route('admin.clients.index', $q))->assertOk();
+    $get = fn (array $q) => $this->actingAs($admin, 'admin')->get(route('admin.clients.index', $q + ['status' => 'all']))->assertOk();
 
     expect(listedIds($get(['sort' => 'name', 'dir' => 'asc']), 'clients'))->toBe([$anna->id, $bert->id])
         ->and(listedIds($get(['sort' => 'name', 'dir' => 'desc']), 'clients'))->toBe([$bert->id, $anna->id])
@@ -168,7 +168,7 @@ it('sorts the ticket list by subject, department, priority, status and last repl
         'status' => 'Closed', 'last_reply' => now()->subDays(5),
     ]);
 
-    $get = fn (array $q) => $this->actingAs($admin, 'admin')->get(route('admin.tickets.index', $q))->assertOk();
+    $get = fn (array $q) => $this->actingAs($admin, 'admin')->get(route('admin.tickets.index', $q + ['status' => 'all']))->assertOk();
 
     expect(listedIds($get(['sort' => 'subject', 'dir' => 'asc']), 'tickets'))->toBe([$high->id, $medium->id, $low->id])
         ->and(listedIds($get(['sort' => 'subject', 'dir' => 'desc']), 'tickets'))->toBe([$low->id, $medium->id, $high->id])

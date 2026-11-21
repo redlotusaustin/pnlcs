@@ -15,17 +15,22 @@
 </div>
 
 @php
+    // The list opens on active accounts so closed and inactive ones don't bury
+    // the live book; "all" sees everyone.
     $clientTabs = [
-        '' => __('common.misc.all_statuses'),
+        'all' => __('common.misc.all_statuses'),
         'active' => __('admin.clients.active'),
         'inactive' => __('admin.clients.inactive'),
         'closed' => __('admin.clients.closed'),
     ];
     $clientQuery = array_filter(['search' => request('search'), 'group_id' => request('group_id')]);
+    // Match the controller: active by default, every status while searching,
+    // and whatever status was asked for.
+    $clientActive = request()->filled('status') ? request('status') : (request()->filled('search') ? 'all' : 'active');
 @endphp
 
 <!-- Status Filter Tabs -->
-<x-status-tabs :items="$clientTabs" :active="request('status', '')" :route="'admin.clients.index'" :query="$clientQuery">
+<x-status-tabs :items="$clientTabs" :active="$clientActive" :route="'admin.clients.index'" :query="$clientQuery">
 </x-status-tabs>
 
 <!-- Filter Bar -->

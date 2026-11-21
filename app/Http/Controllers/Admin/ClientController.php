@@ -44,8 +44,17 @@ class ClientController extends Controller
         if ($request->filled('search')) {
             $query->search($request->search);
         }
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        // The list opens on active accounts so closed and inactive ones don't
+        // bury the live book. ?status=all sees everyone. A search with no
+        // status searches every status: the admin bar and the sidebar search
+        // boxes send only ?search=, and they must still find a closed account.
+        $status = $request->query('status');
+        if (! $request->filled('status')) {
+            if (! $request->filled('search')) {
+                $query->where('status', 'active');
+            }
+        } elseif ($status !== 'all') {
+            $query->where('status', $status);
         }
         if ($request->filled('group_id')) {
             $query->where('group_id', $request->group_id);
