@@ -3381,6 +3381,7 @@ return [
     'ticket_statuses.auto_close_hint' => '0 kapalı demektir. Yalnız otomatik kapanacak diye işaretlenen durumdaki talepler, son yanıttan itibaren sayılarak kapatılır.',
     'ticket_statuses.auto_close_saved' => 'Otomatik kapanma kaydedildi.',
     'tickets' => [
+        'download_attachment' => 'Ek dosyayı indir',
         'add_reply' => 'Yanıt ekle',
         'back' => 'Geri',
         'client_label' => 'Müşteri:',

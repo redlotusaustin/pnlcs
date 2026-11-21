@@ -86,7 +86,16 @@
         <strong>{{ $ticket->name ?? $ticket->client?->full_name ?? $ticket->email }}</strong>
         <span style="font-size:12px;color:#777;">{{ $ticket->created_at->timezone(display_tz())->format(datetime_fmt()) }}</span>
     </div>
-    <div class="card-body" style="font-size:13px;line-height:1.6;color:#333;">{!! nl2br(e($ticket->message)) !!}</div>
+    <div class="card-body" style="font-size:13px;line-height:1.6;color:#333;">
+        {!! nl2br(e($ticket->message)) !!}
+        @include('partials.attachment-links', [
+            'paths'  => $ticket->attachmentPaths(),
+            'route'  => 'admin.tickets.attachment',
+            'params' => ['ticket' => $ticket],
+            'color'  => '#337ab7',
+            'label'  => __('admin.tickets.download_attachment'),
+        ])
+    </div>
 </div>
 
 {{-- Replies --}}
@@ -96,7 +105,16 @@
         <strong style="font-size:13px;">{{ $reply->admin ? 'Staff: '.$reply->admin : ($ticket->client?->full_name ?? $ticket->name ?? $ticket->email) }}</strong>
         <span style="font-size:12px;color:#777;">{{ $reply->created_at->timezone(display_tz())->format(datetime_fmt()) }}</span>
     </div>
-    <div style="padding:12px 15px;font-size:13px;line-height:1.6;color:#333;background:#fff;">{!! nl2br(e($reply->message)) !!}</div>
+    <div style="padding:12px 15px;font-size:13px;line-height:1.6;color:#333;background:#fff;">
+        {!! nl2br(e($reply->message)) !!}
+        @include('partials.attachment-links', [
+            'paths'  => $reply->attachmentPaths(),
+            'route'  => 'admin.tickets.reply.attachment',
+            'params' => ['ticket' => $ticket, 'replyId' => $reply->id],
+            'color'  => '#337ab7',
+            'label'  => __('admin.tickets.download_attachment'),
+        ])
+    </div>
 </div>
 @endforeach
 

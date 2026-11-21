@@ -3441,6 +3441,7 @@ return [
     'ticket_statuses.auto_close_hint' => '0 表示关闭此功能。只有处于标记为自动关闭状态的工单才会被关闭，从最后一次回复起算。',
     'ticket_statuses.auto_close_saved' => '自动关闭设置已保存。',
     'tickets' => [
+        'download_attachment' => '下载附件',
         'add_reply' => '添加回复',
         'back' => '返回',
         'client_label' => '客户：',

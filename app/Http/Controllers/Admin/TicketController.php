@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketDepartment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TicketController extends Controller
 {
@@ -219,5 +221,29 @@ class TicketController extends Controller
         }
 
         return back()->with('success', __('admin.tickets.bulk_deleted', ['count' => $deleted]));
+    }
+
+    /**
+     * A file attached to the ticket's opening message, for staff. The client
+     * area has had the same download since the importer started storing
+     * these; without it, staff could not see what a customer had emailed in.
+     * Guarded by view_tickets, like the ticket page itself.
+     */
+    public function downloadAttachment(Ticket $ticket, int $index = 0): StreamedResponse
+    {
+        return $this->downloadStored($ticket->attachmentPathAt($index));
+    }
+
+    /** A file attached to one of the ticket's replies. */
+    public function downloadReplyAttachment(Ticket $ticket, int $replyId, int $index = 0): StreamedResponse
+    {
+        return $this->downloadStored($ticket->replies()->findOrFail($replyId)->attachmentPathAt($index));
+    }
+
+    private function downloadStored(?string $path): StreamedResponse
+    {
+        abort_if(! $path || ! Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->download($path, basename($path));
     }
 }

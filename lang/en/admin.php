@@ -3441,6 +3441,7 @@ return [
     'ticket_statuses.auto_close_hint' => '0 turns it off. Only tickets in a status marked to close automatically are closed, counted from the last reply.',
     'ticket_statuses.auto_close_saved' => 'Auto-close saved.',
     'tickets' => [
+        'download_attachment' => 'Download attachment',
         'add_reply' => 'Add reply',
         'back' => 'Back',
         'client_label' => 'Client:',

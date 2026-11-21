@@ -3441,6 +3441,7 @@ return [
     'ticket_statuses.auto_close_hint' => '0 schaltet es aus. Nur Tickets in einem Status, der automatisch geschlossen wird, werden geschlossen, gerechnet ab der letzten Antwort.',
     'ticket_statuses.auto_close_saved' => 'Automatisches Schließen gespeichert.',
     'tickets' => [
+        'download_attachment' => 'Anhang herunterladen',
         'add_reply' => 'Antwort hinzufügen',
         'back' => 'Zurück',
         'client_label' => 'Kunde:',

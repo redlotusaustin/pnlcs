@@ -3441,6 +3441,7 @@ return [
     'ticket_statuses.auto_close_hint' => '0 wyłącza. Zamykane są tylko zgłoszenia w statusie oznaczonym do automatycznego zamykania, licząc od ostatniej odpowiedzi.',
     'ticket_statuses.auto_close_saved' => 'Automatyczne zamykanie zapisane.',
     'tickets' => [
+        'download_attachment' => 'Pobierz załącznik',
         'add_reply' => 'Dodaj odpowiedź',
         'back' => 'Wstecz',
         'client_label' => 'Klient:',
