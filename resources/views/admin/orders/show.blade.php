@@ -29,6 +29,18 @@
         @if($order->services->count() > 0)
         <div class="card" style="margin-bottom:15px;">
             <div class="card-header"><strong>{{ __('admin.orders.services_header') }} ({{ $order->services->count() }})</strong></div>
+            {{-- Setup runs as a queued job (OrderService::acceptOrder), so an
+                 accepted order shows its services as Pending for a minute or
+                 two. Say so, and reload until they are done, instead of
+                 leaving staff to guess whether anything is happening. --}}
+            @php($orderSettingUp = strtolower($order->status) === 'active'
+                && $order->services->contains(fn ($s) => strtolower($s->status) === 'pending' && $s->product?->server_type))
+            @if($orderSettingUp)
+            <div class="alert alert-info" style="margin:0 0 12px">
+                {{ __('admin.orders.setting_up_notice') }}
+            </div>
+            <script>setTimeout(function () { location.reload(); }, 10000);</script>
+            @endif
             <table class="data-table">
                 <thead><tr><th>{{ __('common.table.product') }}</th><th>{{ __('common.table.domain') }}</th><th>{{ __('admin.orders.billing') }}</th><th style="text-align:right;">{{ __('common.table.amount') }}</th><th>{{ __('common.table.status') }}</th></tr></thead>
                 <tbody>
