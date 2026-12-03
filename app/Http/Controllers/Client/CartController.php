@@ -28,6 +28,9 @@ class CartController extends Controller
 {
     use ResolvesClient;
 
+    /** Posted as the payment method when no gateway is on (free orders only). */
+    public const NO_GATEWAY = 'none';
+
     public function __construct(private CartService $cartService) {}
 
 
@@ -424,7 +427,7 @@ class CartController extends Controller
         $request->validate([
             // 'credit' is the account balance: it needs no gateway, but only
             // when it covers the whole order (checked once the total is known).
-            'payment_method' => ['required', 'string', Rule::in([...array_keys($this->getAvailablePaymentMethods()), 'credit'])],
+            'payment_method' => ['required', 'string', Rule::in([...array_keys($this->getAvailablePaymentMethods()), 'credit', self::NO_GATEWAY])],
             'terms' => 'accepted',
         ]);
 
@@ -529,6 +532,16 @@ class CartController extends Controller
         if (empty($totals['items'])) {
             return redirect()->route('client.cart.index')
                 ->with('error', __('messages.error.cart_is_empty'));
+        }
+
+        // "No gateway" is what the form posts when the shop has none switched
+        // on. That is fine for an order with nothing to pay and for nothing
+        // else: bank transfer used to be offered here whatever the operator
+        // had set, so a gateway marked inactive was still sold through.
+        if ($request->input('payment_method') === self::NO_GATEWAY && ! $this->isFreeOrder($totals)) {
+            return back()
+                ->withErrors(['payment_method' => __('client.invoices.no_payment_methods')])
+                ->withInput($request->except(['password', 'password_confirmation']));
         }
 
         // Paying the whole order from the balance needs no gateway, but it does
@@ -741,6 +754,10 @@ class CartController extends Controller
         return $addressMissing || $client->missingBillingIdentity() !== [];
     }
 
+    /**
+     * Empty when the operator has no gateway switched on and configured. The
+     * checkout page then says so instead of quietly offering bank transfer.
+     */
     private function getAvailablePaymentMethods(): array
     {
         $registry = app(ModuleRegistry::class);
@@ -748,10 +765,6 @@ class CartController extends Controller
         // Switched on is not the same as ready: a gateway missing the keys it
         // authenticates with fails at the last step, after the order is placed.
         $active = collect($registry->usableGateways());
-
-        if ($active->isEmpty()) {
-            return ['banktransfer' => __('messages.payment_method.bank_transfer')];
-        }
 
         return $active->mapWithKeys(fn (string $name) => [
             $name => payment_method_label($name),

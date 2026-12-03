@@ -34,6 +34,14 @@ abstract class TestCase extends BaseTestCase
         // Start transaction for rollback
         DB::beginTransaction();
 
+        // A shop sells through a gateway the operator switched on; with none,
+        // checkout offers none. The tests are a shop that takes bank transfer,
+        // as a fresh install used to without being asked.
+        \App\Models\GatewaySettings::updateOrCreate(
+            ['gateway' => 'banktransfer', 'setting' => 'active'],
+            ['value' => '1'],
+        );
+
         $this->withoutVite();
         $this->withoutMiddleware(PreventRequestForgery::class);
     }

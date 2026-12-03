@@ -213,3 +213,39 @@ test('process checkout creates order and invoice', function () {
     $this->assertDatabaseHas('invoices', ['client_id' => $client->id, 'status' => 'unpaid']);
     $this->assertDatabaseHas('services', ['client_id' => $client->id, 'domain' => $domainName]);
 });
+
+// A gateway the operator has not switched on is not sold through. Bank
+// transfer used to be offered whenever nothing else was usable, so marking it
+// inactive changed nothing for the customer.
+test('checkout offers no payment method when no gateway is switched on', function () {
+    \App\Models\GatewaySettings::query()->delete();
+
+    [$user, $client, $currency] = makeAuthenticatedClient();
+    $cartService = app(CartService::class);
+    $cartService->addProduct($cartService->getOrCreateCart($client->id), makeProductWithPricing($currency), 'monthly', 'nogw-'.uniqid().'.com');
+
+    $this->actingAs($user)->get(route('client.cart.checkout'))
+        ->assertOk()
+        ->assertSee(__('client.invoices.no_payment_methods'))
+        ->assertDontSee('value="banktransfer"', false);
+
+    foreach (['banktransfer', \App\Http\Controllers\Client\CartController::NO_GATEWAY] as $method) {
+        $this->actingAs($user)->post(route('client.cart.process'), ['payment_method' => $method, 'terms' => '1'])
+            ->assertSessionHasErrors('payment_method');
+    }
+
+    $this->assertDatabaseMissing('orders', ['client_id' => $client->id]);
+});
+
+test('checkout offers bank transfer once it is switched on', function () {
+    \App\Models\GatewaySettings::query()->delete();
+    \App\Models\GatewaySettings::create(['gateway' => 'banktransfer', 'setting' => 'active', 'value' => '1']);
+
+    [$user, $client, $currency] = makeAuthenticatedClient();
+    $cartService = app(CartService::class);
+    $cartService->addProduct($cartService->getOrCreateCart($client->id), makeProductWithPricing($currency), 'monthly', 'gw-'.uniqid().'.com');
+
+    $this->actingAs($user)->get(route('client.cart.checkout'))
+        ->assertOk()
+        ->assertDontSee(__('client.invoices.no_payment_methods'));
+});

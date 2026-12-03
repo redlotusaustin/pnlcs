@@ -110,7 +110,7 @@
             {{-- Free products only, at no charge: there is nothing to pay now or
                  later, so no payment method to choose. The order still records
                  one, the first the shop offers, as every order does. --}}
-            <input type="hidden" name="payment_method" value="{{ array_key_first($paymentMethods) }}">
+            <input type="hidden" name="payment_method" value="{{ array_key_first($paymentMethods) ?? \App\Http\Controllers\Client\CartController::NO_GATEWAY }}">
             <div class="pn-alert pn-alert-info mb-16" role="status">{{ __('client.checkout.nothing_to_pay') }}</div>
             @elseif(($creditApplied ?? 0) > 0 && ($amountToPay ?? 1) <= 0)
             {{-- The balance covers the whole order: nothing left for a gateway. --}}
@@ -120,6 +120,9 @@
             <div class="pn-card mb-16">
                 <div class="pn-card-header"><span class="pn-card-title">{{ __('client.checkout.payment_method') }}</span></div>
                 <div class="pn-card-body">
+                    @if(empty($paymentMethods))
+                    <div class="pn-alert pn-alert-warning" role="alert" style="margin:0">{{ __('client.invoices.no_payment_methods') }}</div>
+                    @endif
                     @foreach($paymentMethods as $value => $label)
                     <label class="pn-pay-option {{ $loop->first ? "selected" : "" }}" onclick="selectPay(this)" data-pay-total="{{ display_money_fmt(($paymentFees[$value] ?? null)['total'] ?? $amountToPay) }}">
                         <input type="radio" name="payment_method" value="{{ $value }}" {{ $loop->first ? "checked" : "" }} style="margin:0;accent-color:var(--primary)">

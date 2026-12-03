@@ -183,11 +183,9 @@ class InvoiceController extends Controller
         // Switched on is not the same as ready: a gateway missing its keys is
         // not offered, or the customer picks it and the payment fails at the
         // last step.
+        // None usable means none offered: the page says so. It used to fall
+        // back to bank transfer, which showed it even when switched off.
         $gateways = app(ModuleRegistry::class)->usableGateways();
-
-        if (empty($gateways)) {
-            $gateways = ['banktransfer'];
-        }
 
         // The customer already chose how to pay when they placed the order.
         // The tabs were ordered by gateway_settings row order, which put bank

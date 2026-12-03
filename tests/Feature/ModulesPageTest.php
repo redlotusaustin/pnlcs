@@ -174,6 +174,9 @@ test('a module switch asks for the permission of that module type\'s own page', 
         'role_id' => AdminRole::factory()->create(['name' => 'Settings only', 'permissions' => ['manage_settings']])->id,
     ]);
 
+    // The tests' shop has bank transfer on (TestCase); this one starts with it off.
+    GatewaySettings::where('gateway', 'banktransfer')->delete();
+
     toggleModule($this, $admin, 'gateway', 'banktransfer', true)->assertForbidden();
     toggleModule($this, $admin, 'registrar', 'namecheap', true)->assertForbidden();
     expect(GatewaySettings::where('gateway', 'banktransfer')->where('setting', 'active')->value('value'))->not->toBe('1')
