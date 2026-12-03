@@ -3897,6 +3897,7 @@ return [
     'tickets.bulk_deleted' => ':count tickets deleted.',
     'tickets.select_none' => 'Select at least one ticket.',
     'tickets.only_guests' => 'Only tickets without an account',
+    'tickets.only_mine' => 'Assigned to me',
     'tickets.guest' => 'No account',
     'updates' => [
         'title' => 'Updates',

@@ -3895,6 +3895,7 @@ return [
     'tickets.bulk_deleted' => 'Usunięto zgłoszenia: :count.',
     'tickets.select_none' => 'Zaznacz co najmniej jedno zgłoszenie.',
     'tickets.only_guests' => 'Tylko zgłoszenia bez konta',
+    'tickets.only_mine' => 'Przypisane do mnie',
     'tickets.guest' => 'Bez konta',
     'updates' => [
         'title' => 'Aktualizacje',

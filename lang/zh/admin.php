@@ -3895,6 +3895,7 @@ return [
     'tickets.bulk_deleted' => '已删除 :count 个工单。',
     'tickets.select_none' => '请至少选择一个工单。',
     'tickets.only_guests' => '仅显示无账户的工单',
+    'tickets.only_mine' => '分配给我的',
     'tickets.guest' => '无账户',
     'updates' => [
         'title' => '更新',

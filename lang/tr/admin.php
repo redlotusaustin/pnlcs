@@ -3895,6 +3895,7 @@ return [
     'tickets.bulk_deleted' => ':count destek talebi silindi.',
     'tickets.select_none' => 'En az bir destek talebi seçin.',
     'tickets.only_guests' => 'Yalnızca hesapsız talepler',
+    'tickets.only_mine' => 'Bana atananlar',
     'tickets.guest' => 'Hesapsız',
     'updates' => [
         'title' => 'Güncellemeler',
