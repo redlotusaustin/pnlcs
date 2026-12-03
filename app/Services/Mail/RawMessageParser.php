@@ -16,7 +16,12 @@ class RawMessageParser
      *   subject: string,
      *   from_email: string,
      *   from_name: string,
+     *   reply_to_email: string,
+     *   reply_to_name: string,
+     *   headers: array<string, string>,
      *   message_id: ?string,
+     *   in_reply_to: ?string,
+     *   references: ?string,
      *   auto_submitted: bool,
      *   body_text: string,
      *   attachments: array<int, array{filename: string, mime: string, content: string}>
@@ -28,6 +33,10 @@ class RawMessageParser
         $headers = $this->parseHeaders($headerBlock);
 
         [$fromEmail, $fromName] = $this->parseAddress($headers['from'] ?? '');
+        // Read, but never trusted on its own: SenderIdentityResolver decides
+        // whether this address may stand in as the sender, and it is used for
+        // attribution only - never to authorize a reply into a thread.
+        [$replyToEmail, $replyToName] = $this->parseAddress($headers['reply-to'] ?? '');
 
         $parts = [];
         $this->walkPart($headers, $body, $parts);
@@ -39,7 +48,12 @@ class RawMessageParser
             'subject'        => $this->decodeHeader($headers['subject'] ?? ''),
             'from_email'     => strtolower($fromEmail),
             'from_name'      => $fromName,
+            'reply_to_email' => strtolower($replyToEmail),
+            'reply_to_name'  => $replyToName,
+            'headers'        => $headers,
             'message_id'     => isset($headers['message-id']) ? trim($headers['message-id'], " \t<>") : null,
+            'in_reply_to'    => isset($headers['in-reply-to']) ? trim($headers['in-reply-to'], " \t<>") : null,
+            'references'     => isset($headers['references']) ? trim($headers['references'], " \t<>") : null,
             'auto_submitted' => $this->isAutoSubmitted($headers),
             'body_text'      => trim($bodyText),
             'attachments'    => array_map(fn ($p) => [

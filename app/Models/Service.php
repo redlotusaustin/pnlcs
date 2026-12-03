@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use App\Enums\ServiceStatus;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property Collection<int, ServiceAddon> $addons
+ */
 class Service extends Model
 {
     use HasFactory;
@@ -165,6 +169,25 @@ class Service extends Model
     public function usageMetricRows()
     {
         return $this->hasMany(ServiceUsageMetric::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * The recurring total this service really bills: its own amount plus
+     * every active addon on the same cycle. Addons billing on another cycle
+     * are skipped, not converted - a normalized guess would show a number
+     * the billing engine never charges.
+     */
+    public function recurringTotalWithAddons(): float
+    {
+        $total = (float) $this->amount;
+
+        foreach ($this->addons as $addon) {
+            if ($addon->isActive() && $addon->billing_cycle === $this->billing_cycle) {
+                $total += (float) $addon->amount * max(1, (int) $addon->qty);
+            }
+        }
+
+        return $total;
     }
 
     public function sslOrder()

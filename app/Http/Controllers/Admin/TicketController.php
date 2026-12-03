@@ -19,7 +19,13 @@ class TicketController extends Controller
     public function index(Request $request)
     {
         $query = Ticket::with('department', 'client');
-        if ($request->filled('status')) {
+        // The list opens on tickets still in play: the statuses configured as
+        // open in ticket_statuses (show_active) via stillOpen(). ?status=all
+        // lifts the filter; any other value matches one status exactly.
+        $status = $request->query('status');
+        if (! $status) {
+            $query->stillOpen();
+        } elseif ($status !== 'all') {
             $query->where('status', $request->status);
         }
         if ($request->filled('department_id')) {
@@ -122,9 +128,18 @@ class TicketController extends Controller
         return ctype_digit($input) ? \App\Models\Client::find((int) $input) : \App\Models\Client::where('email', $input)->first();
     }
 
-    public function show(Ticket $ticket)
+    public function show(Request $request, Ticket $ticket)
     {
         $ticket->load('department', 'client', 'replies.revisions', 'revisions', 'notes', 'feedback');
+
+        // ?order=newest: the thread reads bottom-up in long tickets - read the
+        // fresh end without scrolling there. The staff member's saved preference
+        // (My Account) is the default; the URL param always wins, so the header
+        // toggle keeps working per click. Display-only; stored order untouched.
+        $order = $request->query('order') ?? auth('admin')->user()?->preferences['ticket_reply_order'] ?? 'oldest';
+        if ($order === 'newest') {
+            $ticket->setRelation('replies', $ticket->replies->sortByDesc('id')->values());
+        }
 
         // For the options panel.
         $options = auth('admin')->user()?->hasPermission('manage_tickets') ? [
@@ -148,7 +163,7 @@ class TicketController extends Controller
             'attachment' => $this->storeAttachment($request, $ticket),
         ]);
         $ticket->recordReply('Answered');
-        event(new TicketReplied($ticket, $validated['message'], true));
+        event(new TicketReplied($ticket->fresh(), $validated['message'], true));
 
         return back()->with('success', __('admin.messages.reply_added'));
     }
@@ -347,14 +362,102 @@ class TicketController extends Controller
             'ticket_ids.*' => 'integer',
         ]);
 
-        $service = app(\App\Services\TicketService::class);
+        return back()->with('success', __('admin.tickets.bulk_deleted', [
+            'count' => $this->deleteTickets($validated['ticket_ids'], auth('admin')->user()->username),
+        ]));
+    }
+
+    /**
+     * Delete the tickets ticked on the list and block their sender addresses.
+     *
+     * "Block" writes both existing lists, each covering one door: the ticket
+     * spam filter (type=email) stops further tickets from that address at the
+     * client form and the mail import, and banned_emails — the Banned Emails
+     * screen — stops sign-ups with it. Exact addresses only, never the whole
+     * domain; tickets without a sender address are deleted unblocked, and
+     * senders already on both lists add nothing and stay out of the count.
+     * Blocking runs first and through firstOrCreate, so a retry after a
+     * partial failure cannot double-ban, and a failed delete can never leave
+     * an unblocked sender whose tickets are already gone.
+     */
+    public function bulkDeleteAndBlock(Request $request)
+    {
+        $validated = $request->validate([
+            'ticket_ids' => 'required|array|min:1|max:500',
+            'ticket_ids.*' => 'integer',
+        ]);
+
         $by = auth('admin')->user()->username;
+        $emails = Ticket::whereIn('id', $validated['ticket_ids'])
+            ->whereNotNull('email')
+            ->pluck('email')
+            ->map(fn (string $email): string => strtolower(trim($email)))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $blocked = 0;
+        foreach ($emails as $email) {
+            $filter = \App\Models\TicketSpamFilter::firstOrCreate(['type' => 'email', 'content' => $email]);
+            // Matched on the address alone: the row may already exist from
+            // the Banned Emails page with a different reason, and matching
+            // on the reason too would create a duplicate.
+            $ban = \App\Models\BannedEmail::firstOrCreate(
+                ['domain' => $email],
+                ['reason' => "Ticket sender blocked (bulk Delete & Block) by {$by}"],
+            );
+            // Senders already on both lists are not blocked again and do not
+            // show up in the count; the writes themselves stay idempotent.
+            if ($filter->wasRecentlyCreated || $ban->wasRecentlyCreated) {
+                $blocked++;
+            }
+        }
+
+        return back()->with('success', __('admin.tickets.bulk_deleted_blocked', [
+            'deleted' => $this->deleteTickets($validated['ticket_ids'], $by),
+            'blocked' => $emails->count(),
+        ]));
+    }
+
+    /** The delete loop shared by both bulk delete actions. */
+    private function deleteTickets(array $ids, string $by): int
+    {
+        $service = app(\App\Services\TicketService::class);
         $deleted = 0;
-        foreach (Ticket::whereIn('id', $validated['ticket_ids'])->get() as $ticket) {
+        foreach (Ticket::whereIn('id', $ids)->get() as $ticket) {
             $service->deleteTicket($ticket, $by);
             $deleted++;
         }
 
-        return back()->with('success', __('admin.tickets.bulk_deleted', ['count' => $deleted]));
+        return $deleted;
     }
+
+    /**
+     * Close the tickets ticked on the list. The same service path the options
+     * panel uses, so TicketClosed (and its hook) fires per ticket;
+     * already-closed tickets are skipped — no double event, no duplicate log.
+     * Closing never emails the customer: TicketClosed has no listener in
+     * EventServiceProvider, only the addon-hook bridge, and nothing in
+     * modules/ registers those hooks.
+     */
+    public function bulkClose(Request $request)
+    {
+        $validated = $request->validate([
+            'ticket_ids' => 'required|array|min:1|max:500',
+            'ticket_ids.*' => 'integer',
+        ]);
+
+        $service = app(\App\Services\TicketService::class);
+        $by = auth('admin')->user()->username;
+        $closed = 0;
+        foreach (Ticket::whereIn('id', $validated['ticket_ids'])
+            ->whereRaw('LOWER(status) <> ?', ['closed'])->get() as $ticket) {
+            $service->closeTicket($ticket);
+            \App\Models\ActivityLog::log("Ticket #{$ticket->tid} closed (bulk) by {$by}", $by, $ticket->client_id);
+            $closed++;
+        }
+
+        return back()->with('success', __('admin.tickets.bulk_closed', ['count' => $closed]));
+    }
+
 }

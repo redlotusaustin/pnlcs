@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Product;
 use App\Models\Server;
+use App\Models\Service;
 use App\Services\BillingCycleHelper;
 use App\Services\ProductCreator;
 use App\Services\ServerAccountSync;
@@ -39,12 +40,24 @@ class ServerSyncController extends Controller
 
         $products = $this->sync->products($server);
 
+        // Services the same module type sells that no account on this server
+        // is linked to yet: what an account can be linked to without creating
+        // a duplicate.
+        $taken = collect($rows)->pluck('service')->filter()->pluck('id')->all();
+        $linkableServices = Service::whereIn('product_id', $products->pluck('id'))
+            ->whereNotIn('id', $taken)
+            ->whereNotIn('status', ['terminated', 'cancelled'])
+            ->orderBy('domain')
+            ->limit(500)
+            ->get(['id', 'domain', 'client_id']);
+
         return view('admin.config.server-sync', [
+            'linkableServices' => $linkableServices,
             'server' => $server,
             'rows' => $rows,
             'error' => $error,
             'products' => $products,
-            'clients' => Client::orderBy('company_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name', 'company_name', 'email']),
+            'clients' => Client::forAdminSelect()->get(['id', 'first_name', 'last_name', 'company_name', 'email']),
             'productCycles' => $this->productCycles($products),
             'cycleNames' => implode(', ', [...ProductCreator::CYCLES, '2months … 11months']),
             'priceListColumns' => ServerAccountSync::PRICE_LIST_COLUMNS,
@@ -83,22 +96,40 @@ class ServerSyncController extends Controller
 
         $productIds = $this->sync->products($server)->pluck('id')->all();
         $validated = $request->validate([
-            'rows' => ['required', 'array', 'max:100'],
+            // Either mode: rows create a new service per account, link claims
+            // an existing service for the account instead.
+            'rows' => ['required_without:link', 'array', 'max:100'],
             'rows.*.client_id' => ['required', 'integer', Rule::exists('clients', 'id')],
             'rows.*.product_id' => ['required', 'integer', Rule::in($productIds)],
             'rows.*.billing_cycle' => ['required', 'string', BillingCycleHelper::rule()],
             'rows.*.amount' => ['required', 'numeric', 'min:0'],
             'rows.*.next_due_date' => ['nullable', 'date'],
-        ], [], ['rows' => __('admin.server_sync.selection')]);
+            'link' => ['nullable', 'array', 'max:100'],
+            'link.*.service_id' => ['required', 'integer', Rule::exists('services', 'id')],
+        ], [], ['rows' => __('admin.server_sync.selection'), 'link' => __('admin.server_sync.selection')]);
 
         // The accounts are read again, so only what is on the server now is imported.
         $accounts = collect($this->sync->accounts($server, $module))->keyBy('id');
         set_time_limit(300);
 
         $imported = 0;
+        $linked = 0;
         $errors = [];
         $by = auth('admin')->user()?->full_name ?: 'admin';
-        foreach ($validated['rows'] as $accountId => $billing) {
+
+        foreach ($validated['link'] ?? [] as $accountId => $pick) {
+            $account = $accounts->get((string) $accountId);
+            if (! $account) {
+                $errors[] = __('admin.server_sync.account_gone', ['account' => $accountId]);
+
+                continue;
+            }
+
+            $result = $this->sync->linkExisting($server, $module, $account, Service::findOrFail($pick['service_id']), $by);
+            $result['success'] ? $linked++ : $errors[] = $result['message'];
+        }
+
+        foreach ($validated['rows'] ?? [] as $accountId => $billing) {
             $account = $accounts->get((string) $accountId);
             if (! $account) {
                 $errors[] = __('admin.server_sync.account_gone', ['account' => $accountId]);
@@ -111,8 +142,15 @@ class ServerSyncController extends Controller
         }
 
         $redirect = redirect()->route('admin.config.servers.sync', $server);
+        $messages = [];
         if ($imported > 0) {
-            $redirect->with('success', __('admin.server_sync.imported', ['count' => $imported]));
+            $messages[] = __('admin.server_sync.imported', ['count' => $imported]);
+        }
+        if ($linked > 0) {
+            $messages[] = __('admin.server_sync.linked', ['count' => $linked]);
+        }
+        if ($messages !== []) {
+            $redirect->with('success', implode(' · ', $messages));
         }
 
         return $errors === [] ? $redirect : $redirect->with('error', implode(' · ', $errors));

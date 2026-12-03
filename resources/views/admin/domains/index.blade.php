@@ -13,6 +13,15 @@
     </a>
 </div>
 
+@php
+    $domainTabs = ['' => __('common.misc.all_statuses')] + collect($statuses ?? [])->mapWithKeys(fn ($s) => [$s => ucwords(str_replace('_', ' ', $s))])->all();
+    $domainQuery = array_filter(['search' => request('search'), 'registrar' => request('registrar'), 'sort' => request('sort')]);
+@endphp
+
+<!-- Status Filter Tabs -->
+<x-status-tabs :items="$domainTabs" :active="request('status', '')" :route="'admin.domains.index'" :query="$domainQuery">
+</x-status-tabs>
+
 <!-- Filter Bar -->
 <div class="card" style="margin-bottom:16px;">
     <div class="card-body" style="padding:12px 16px;">

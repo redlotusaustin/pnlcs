@@ -7,8 +7,11 @@ use App\Mail\Concerns\LocalizesToRecipient;
 use App\Models\Ticket;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
@@ -25,7 +28,23 @@ class TicketReplyMail extends Mailable implements ShouldQueue
         $this->localizeTo($this->ticket);
     }
 
-    public function envelope(): Envelope
+        /**
+     * Departments carry their own support address; a reply that arrives from
+     * the address the customer wrote to reads like part of the same thread.
+     * Null when the department has none, so the global From applies.
+     */
+    private function departmentFrom(): ?Address
+    {
+        $email = $this->ticket->department?->email;
+
+        if (! $email || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return null;
+        }
+
+        return new Address($email, config('mail.from.name'));
+    }
+
+public function envelope(): Envelope
     {
         $tid = $this->ticket->tid ?? $this->ticket->id;
 
@@ -33,7 +52,9 @@ class TicketReplyMail extends Mailable implements ShouldQueue
 
         // See TicketOpenedMail: the token the mail importer matches, the
         // customer's own words, and the "Re:" mail clients thread on.
-        return new Envelope(subject: "Re: [Ticket #{$tid}] {$title}");
+        return new Envelope(subject: "Re: [Ticket #{$tid}] {$title}",
+            from: $this->departmentFrom(),
+        );
     }
 
     public function content(): Content
@@ -47,5 +68,28 @@ class TicketReplyMail extends Mailable implements ShouldQueue
                 'companyName' => company_name(),
             ],
         );
+    }
+
+    /**
+     * A file the staff member attached to this reply rides the email, so a
+     * customer who answers by mail still receives it. Inbound attachments
+     * (on the customer's own messages) are not re-sent: the customer already
+     * has them.
+     *
+     * @return list<\Illuminate\Mail\Mailables\Attachment>
+     */
+    public function attachments(): array
+    {
+        $attachment = $this->isStaffReply
+            ? $this->ticket->replies->filter(fn ($reply) => $reply->admin !== null)->last()?->attachment
+            : null;
+
+        if (! $attachment || ! Storage::disk('local')->exists($attachment)) {
+            return [];
+        }
+
+        return [
+            Attachment::fromStorageDisk('local', $attachment),
+        ];
     }
 }

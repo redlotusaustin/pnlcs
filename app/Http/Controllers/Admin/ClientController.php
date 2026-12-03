@@ -44,7 +44,12 @@ class ClientController extends Controller
         if ($request->filled('search')) {
             $query->search($request->search);
         }
-        if ($request->filled('status')) {
+        // The list opens on active accounts so closed and inactive ones don't
+        // bury the live book. ?status=all sees everyone.
+        $status = $request->query('status');
+        if (! $status) {
+            $query->where('status', 'active');
+        } elseif ($status !== 'all') {
             $query->where('status', $request->status);
         }
         if ($request->filled('group_id')) {
@@ -258,7 +263,7 @@ class ClientController extends Controller
 
         switch ($tab) {
             case 'services':
-                $data['services'] = $client->services()->with('product')->orderBy('id', 'desc')->paginate(15);
+                $data['services'] = $client->services()->with(['product', 'addons' => fn ($a) => $a->where('status', 'active')])->orderBy('id', 'desc')->paginate(15);
                 // For the "add existing service" form (used when migrating a
                 // customer in by hand): only real, sellable products and the
                 // servers an operator can place them on.
@@ -852,8 +857,13 @@ class ClientController extends Controller
         if ($request->filled('search')) {
             $query->search($request->search);
         }
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        // The list opens on active accounts so closed and inactive ones don't
+        // bury the live book. ?status=all sees everyone.
+        $status = $request->query('status');
+        if (! $status) {
+            $query->where('status', 'active');
+        } elseif ($status !== 'all') {
+            $query->where('status', $status);
         }
         if ($request->filled('group_id')) {
             $query->where('group_id', $request->group_id);

@@ -231,6 +231,13 @@ class SendNotificationListener
                 if ($adminEmail) {
                     Mail::to($adminEmail)->queue(new TicketReplyMail($event->ticket, $event->replyMessage, false));
                 }
+                // The same staff who hear about new tickets in this department
+                // hear about the customer's replies to them, using the same
+                // ticket_notifications opt-in and the same deduplication
+                // against the address that was just told.
+                foreach ($this->departmentStaffEmails($event->ticket, $adminEmail) as $staffEmail) {
+                    Mail::to($staffEmail)->queue(new TicketReplyMail($event->ticket, $event->replyMessage, false));
+                }
             }
         } catch (\Throwable $e) {
             Log::error('SendNotification: TicketReplied email failed', ['error' => $e->getMessage()]);

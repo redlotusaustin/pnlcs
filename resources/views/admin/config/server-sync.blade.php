@@ -113,6 +113,14 @@
                     <td>
                         <input type="text" name="{{ $key }}[client_id]" list="ssy-clients" value="{{ $row['client_id'] }}" class="form-control" style="width:90px;" data-ssy-client disabled>
                         <div class="ssy-sub" data-ssy-client-name>{{ $row['client_id'] ? ($clientLabels[$row['client_id']] ?? '') : '' }}</div>
+                        @if ($linkableServices->isNotEmpty())
+                        <select name="link[{{ $row['id'] }}][service_id]" class="form-control" style="margin-top:4px;" disabled title="{{ __('admin.server_sync.link_help') }}">
+                            <option value="">{{ __('admin.server_sync.link_new_service') }}</option>
+                            @foreach ($linkableServices as $svc)
+                            <option value="{{ $svc->id }}">#{{ $svc->id }} {{ $svc->domain ?? '—' }}</option>
+                            @endforeach
+                        </select>
+                        @endif
                     </td>
                     <td>
                         <select name="{{ $key }}[product_id]" class="form-control" data-ssy-product disabled>

@@ -42,6 +42,35 @@
         </div>
     </div>
 
+    <div class="card" style="margin-bottom:20px;">
+        <div class="card-header" style="padding:12px 20px;border-bottom:1px solid #e5e5e5;font-weight:600;">
+            <i class="fas fa-envelope-open-text"></i> {{ __('admin.ticket_spam.mail_import') }}
+        </div>
+        <div class="card-body" style="padding:20px;">
+            <div class="form-group">
+                <label class="form-label" style="font-weight:normal;">
+                    <input type="checkbox" name="honor_spam_headers" value="1" @checked($honorSpamHeaders)>
+                    {{ __('admin.ticket_spam.honor_spam_headers') }}
+                </label>
+                <p style="font-size:12px;color:#777;margin-top:4px;">{{ __('admin.ticket_spam.honor_spam_headers_hint') }}</p>
+            </div>
+
+            <div class="form-group" style="margin-top:16px;">
+                <label class="form-label" style="font-weight:normal;">
+                    <input type="checkbox" name="honor_reply_to" value="1" @checked($honorReplyTo)>
+                    {{ __('admin.ticket_spam.honor_reply_to') }}
+                </label>
+                <p style="font-size:12px;color:#777;margin-top:4px;">{{ __('admin.ticket_spam.honor_reply_to_hint') }}</p>
+            </div>
+
+            <div class="form-group" style="margin-top:16px;">
+                <label class="form-label">{{ __('admin.ticket_spam.reply_to_relays') }}</label>
+                <textarea name="reply_to_relays" rows="4" class="form-control" placeholder="form@redlotusaustin.com&#10;@redlotusaustin.com">{{ $replyToRelays }}</textarea>
+                <p style="font-size:12px;color:#777;margin-top:4px;">{{ __('admin.ticket_spam.reply_to_relays_hint') }}</p>
+            </div>
+        </div>
+    </div>
+
     <div style="margin-bottom:20px;">
         <button type="submit" class="btn btn-primary">{{ __('admin.ticket_spam.save_settings') }}</button>
     </div>

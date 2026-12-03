@@ -9,6 +9,39 @@ use Illuminate\Support\Facades\Log;
 
 class TicketSpamService
 {
+    /** rspamd actions that mean "our MX considered this spam". */
+    private const RSPAMD_SPAM_ACTIONS = ['reject', 'add header', 'rewrite subject', 'soft reject'];
+
+    /**
+     * Did our own MX already flag this message? Mail reaching the importer has
+     * passed through rspamd on ziv, which annotates it - and the importer used
+     * to throw that verdict away (audit finding 5). The incident message was
+     * scored 6.20 / action "add header" and would have been stopped here.
+     *
+     * A sender can of course add these headers to their own mail, but that only
+     * gets their own message dropped; it cannot be used to slip one through.
+     *
+     * @param  array<string, string>  $headers  lowercase header name => value
+     */
+    public function isFlaggedByMx(array $headers): bool
+    {
+        if (! (bool) Setting::get('TicketMailHonorSpamHeaders', 1)) {
+            return false;
+        }
+
+        if (str_starts_with(strtolower(trim($headers['x-spam-flag'] ?? '')), 'yes')) {
+            return true;
+        }
+
+        if (str_starts_with(strtolower(trim($headers['x-spam-status'] ?? '')), 'yes')) {
+            return true;
+        }
+
+        $action = strtolower(trim($headers['x-rspamd-action'] ?? ''));
+
+        return in_array($action, self::RSPAMD_SPAM_ACTIONS, true);
+    }
+
     public function isSpam(string $email, string $subject, string $message): bool
     {
         // Check banned email patterns from ticket_spam_filters

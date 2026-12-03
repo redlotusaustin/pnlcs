@@ -45,3 +45,7 @@ AGENTS.md
 *.orig
 *.rej
 *.revbak
+
+# Env backups taken during cutover/relaunch - contain live credentials
+.env.bak-*
+.env.backup*

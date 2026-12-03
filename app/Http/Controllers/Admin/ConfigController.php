@@ -1530,7 +1530,7 @@ class ConfigController extends Controller
     {
         return view('admin.config.billable-items', [
             'billableItems' => BillableItem::with('client')->orderBy('id', 'desc')->paginate(25),
-            'clients' => Client::orderBy('first_name')->get(['id', 'first_name', 'last_name', 'company_name']),
+            'clients' => Client::forAdminSelect()->get(['id', 'first_name', 'last_name', 'company_name']),
         ]);
     }
 
@@ -1600,7 +1600,14 @@ class ConfigController extends Controller
         $v = $request->validate([
             'name' => 'required', 'description' => 'nullable|string', 'email' => 'nullable|email',
             'clients_only' => 'boolean', 'hidden' => 'boolean', 'sort_order' => 'nullable|integer', 'feedback_request' => 'boolean',
-            'import_protocol' => 'nullable|in:imap,pop3', 'import_host' => 'nullable|string|max:255',
+            // Modules can offer further protocols (MailImportProtocols); an
+            // unknown one is rejected loudly rather than silently rewritten.
+            'import_protocol' => ['nullable', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! \App\Services\Mail\MailImportProtocols::knows((string) $value)) {
+                    $fail(__('admin.ticket_departments.import_protocol_unknown'));
+                }
+            }],
+            'import_host' => 'nullable|string|max:255',
             'import_port' => 'nullable|integer|min:1|max:65535', 'import_encryption' => 'nullable|in:ssl,tls,none',
             'import_username' => 'nullable|string|max:255', 'import_password' => 'nullable|string|max:255',
             'import_folder' => 'nullable|string|max:255',
@@ -1687,6 +1694,22 @@ class ConfigController extends Controller
             || (array_key_exists('message', $validated) && $normal($validated['message']) !== $normal($template->message));
 
         $template->update($validated);
+
+        // A ticket template's subject without the ticket number severs the
+        // thread: the mail importer matches replies back by that number, so
+        // every reply would open a new ticket. Saved anyway - the operator
+        // may know better - but never silently.
+        $subject = (string) ($validated['subject'] ?? $template->subject);
+        $type = (string) ($validated['type'] ?? $template->type);
+        $warning = null;
+        if ($type === 'support' && filled($subject)
+            && ! preg_match('/\{ticket_(?:tid|id)\}/', $subject)) {
+            $warning = __('admin.email_templates.subject_tid_warning');
+        }
+
+        if ($warning !== null) {
+            return back()->with('warning', $warning);
+        }
 
         return back()->with('success', __('messages.success.template_updated'));
     }
@@ -2046,6 +2069,7 @@ class ConfigController extends Controller
             'aapanel' => 8888,
             'cyberpanel' => 8090,
             'vultr' => 443,
+            'virtualmin' => 10000,
             default => 22,
         };
     }
@@ -2314,8 +2338,15 @@ class ConfigController extends Controller
     public function storeBannedEmail(Request $request)
     {
         // banned_emails has no "type" column; the form field is named "domain"
-        // (it accepts a full address or a domain pattern).
-        BannedEmail::create($request->validate(['domain' => 'required|string', 'reason' => 'nullable|string']));
+        // (it accepts a full address or a domain pattern). Normalized to the
+        // lowercase form blocks() reads back and bulk Delete & Block writes,
+        // and firstOrCreate'd on the address alone so banning the same entry
+        // twice does not add a duplicate row.
+        $validated = $request->validate(['domain' => 'required|string', 'reason' => 'nullable|string']);
+        BannedEmail::firstOrCreate(
+            ['domain' => strtolower(trim($validated['domain']))],
+            ['reason' => $validated['reason'] ?? null],
+        );
 
         return back()->with('success', __('messages.success.email_banned'));
     }
@@ -3142,6 +3173,9 @@ class ConfigController extends Controller
             'bannedKeywords' => $keywordFilters,
             'maxPerHour' => Setting::get('TicketSpamMaxPerHour', 5),
             'filters' => TicketSpamFilter::orderBy('id', 'desc')->get(),
+            'honorSpamHeaders' => (bool) Setting::get('TicketMailHonorSpamHeaders', 1),
+            'honorReplyTo' => (bool) Setting::get('TicketMailHonorReplyTo', 0),
+            'replyToRelays' => (string) Setting::get('TicketMailReplyToRelays', ''),
         ]);
     }
 
@@ -3166,6 +3200,9 @@ class ConfigController extends Controller
         }
 
         Setting::set('TicketSpamMaxPerHour', $request->input('max_per_hour', 5), 'tickets');
+        Setting::set('TicketMailHonorSpamHeaders', $request->boolean('honor_spam_headers') ? 1 : 0, 'tickets');
+        Setting::set('TicketMailHonorReplyTo', $request->boolean('honor_reply_to') ? 1 : 0, 'tickets');
+        Setting::set('TicketMailReplyToRelays', trim((string) $request->input('reply_to_relays', '')), 'tickets');
 
         return back()->with('success', __('admin.messages.spam_filter_updated'));
     }

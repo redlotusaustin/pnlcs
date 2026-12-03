@@ -6,7 +6,23 @@ use Illuminate\Support\Facades\Schedule;
 // restarted every 55s to avoid overlap. Naming redis here meant a worker
 // watching a queue nothing wrote to wherever the setting said otherwise, and
 // a connection error in the log every minute.
-Schedule::command('queue:work --stop-when-empty --max-time=55 --sleep=3 --tries=3')->everyMinute()->withoutOverlapping();
+//
+// --queue=default is explicit (2026-11-25): this worker carries the short,
+// customer-facing work, above all provisioning. Long jobs (scans, imports,
+// restores) belong on the `long` queue, which pnlcs-queue-long.service drains
+// in its own process — otherwise one slow job holds this single worker and a
+// customer's checkout waits behind somebody's maintenance task.
+//
+// A job dispatched to any OTHER queue name has no worker at all. That is not a
+// theoretical risk: until 2026-11-25 this command ran against the `sync`
+// connection, which has no backing store, so it processed nothing and reported
+// success every minute. pnlcs:queue-health below is the guard against a repeat.
+Schedule::command('queue:work --queue=default --stop-when-empty --max-time=55 --sleep=3 --tries=3')->everyMinute()->withoutOverlapping();
+
+// Queue health: alerts on jobs that threw (failed_jobs) and on any queue
+// nothing is consuming. Both are silent failures otherwise — an empty jobs
+// table looks exactly like a healthy one.
+Schedule::command('pnlcs:queue-health')->everyFifteenMinutes()->withoutOverlapping();
 
 // Domains that renew free with a product: renewed at the registrar, or given
 // back their price before the invoice run once the service no longer qualifies.

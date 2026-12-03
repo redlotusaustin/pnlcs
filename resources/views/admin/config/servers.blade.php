@@ -237,6 +237,15 @@ var serverRouteBase = "{{ url('admin/config/servers') }}";
 // (ServerFormProfile) and are merged into this table below; the entries that
 // remain here are the modules that have not moved onto the platform yet.
 const SERVER_TYPE_TUNING = {
+    // TODO: move this onto the module manifest (ServerFormProfile), as
+    // upstream's own modules did in 1.36.0 (#621).
+    virtualmin: {
+        port: 10000, username: true,
+        usernameLabel: 'Master admin username', usernamePlaceholder: 'root',
+        passwordLabel: 'Master admin password', passwordPlaceholder: 'Webmin password for that user',
+        hashLabel: 'Not used', hashPlaceholder: 'Virtualmin does not use an API key',
+        hint: '<strong>Virtualmin:</strong> a <strong>master administrator</strong> — <code>root</code>, or a Webmin user with the master-level Virtualmin ACL. A lesser user can reach the API and still cannot create top-level servers, list plans or make login links. Remote API: <code>https://host:10000/virtual-server/remote.cgi</code>.',
+    },
     cpanel: {
         port: 2087, username: true,
         passwordLabel: 'Password', passwordPlaceholder: 'Not needed - the API token is used',

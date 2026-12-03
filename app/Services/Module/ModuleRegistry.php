@@ -3,6 +3,7 @@
 namespace App\Services\Module;
 
 use App\Contracts\GatewayModuleInterface;
+use App\Contracts\MailboxClientInterface;
 use App\Contracts\ModuleConfigProviderInterface;
 use App\Contracts\RegistrarModuleInterface;
 use App\Contracts\ServerModuleInterface;
@@ -24,6 +25,9 @@ class ModuleRegistry
     protected array $registrarModules = [];
 
     protected array $sslModules = [];
+
+    /** @var array<string, string> key => class, found by manifest discovery */
+    protected array $mailModules = [];
 
     /** @var array<string, array<string, string>> type => key => manifest path, for modules found by discovery */
     protected array $discovered = [];
@@ -58,6 +62,10 @@ class ModuleRegistry
         'gateway' => GatewayModuleInterface::class,
         'registrar' => RegistrarModuleInterface::class,
         'ssl' => SslModuleInterface::class,
+        // A mail module IS a mailbox client: its manifest class implements
+        // MailboxClientInterface, and its provider rebinds the interface for
+        // the departments it serves (import_protocol routing is the module's).
+        'mail' => MailboxClientInterface::class,
     ];
 
     /**
@@ -99,6 +107,7 @@ class ModuleRegistry
             'gateway' => $this->registerGateway($name, $class),
             'registrar' => $this->registerRegistrar($name, $class),
             'ssl' => $this->registerSsl($name, $class),
+            'mail' => $this->registerMail($name, $class),
         };
 
         $this->discovered[$type][self::key($name)] = $manifestPath;
@@ -143,6 +152,7 @@ class ModuleRegistry
             'gateway' => $this->gatewayModules,
             'registrar' => $this->registrarModules,
             'ssl' => $this->sslModules,
+            'mail' => $this->mailModules,
             default => [],
         };
     }
@@ -165,6 +175,11 @@ class ModuleRegistry
     public function registerSsl(string $name, string $class): void
     {
         $this->sslModules[self::key($name)] = $class;
+    }
+
+    public function registerMail(string $name, string $class): void
+    {
+        $this->mailModules[self::key($name)] = $class;
     }
 
     /**
@@ -264,7 +279,16 @@ class ModuleRegistry
     {
         return match (self::key((string) $type)) {
             'cpanel', 'panelica', 'plesk', 'proxmox', 'vultr', 'aapanel' => 'token',
-            'directadmin', 'hestiacp' => 'either',
+            // Virtualmin signs in as a Webmin user over HTTP Basic auth and has
+            // no API key of its own: the password is the credential and
+            // access_hash goes unused (the server form labels it "Not used").
+            // 'either' rather than a 'password' value of its own because
+            // ConfigController::credentialError() only acts on 'token' and
+            // 'either'; a third value would be silently ignored and an active
+            // server could be saved with no credential at all. The effect
+            // wanted here is "refuse an active server with nothing to sign in
+            // with", and 'either' is the arm that does that.
+            'directadmin', 'hestiacp', 'virtualmin' => 'either',
             default => 'none',
         };
     }
@@ -580,5 +604,15 @@ class ModuleRegistry
     public function getSslModules(): array
     {
         return array_keys($this->sslModules);
+    }
+
+    /**
+     * The installed mail transports (manifest type "mail").
+     *
+     * @return list<string>
+     */
+    public function getMailModules(): array
+    {
+        return array_keys($this->mailModules);
     }
 }

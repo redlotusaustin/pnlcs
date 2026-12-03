@@ -11,6 +11,8 @@ use App\Models\Ticket;
 use App\Models\TicketDepartment;
 use App\Models\TicketMailLog;
 use App\Services\Mail\RawMessageParser;
+use App\Services\Mail\SenderIdentityResolver;
+use App\Support\TicketMailReferences;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -24,7 +26,10 @@ use Illuminate\Support\Str;
  */
 class TicketMailImportService
 {
-    private const TID_PATTERN = '/\[?\s*Ticket\s*(?:ID\s*)?[:#]?\s*#?\s*(\d{6})\s*\]?/i';
+    // The lookarounds make the six digits a whole number: without them a
+    // seven-digit id matched its first six digits and silently attached the
+    // reply to whoever owned that shorter ticket number.
+    private const TID_PATTERN = '/\[?\s*Ticket\s*(?:ID\s*)?[:#]?\s*#?\s*(?<!\d)(\d{6})(?!\d)\s*\]?/i';
 
     private const MAX_ATTACHMENTS = 5;
 
@@ -36,6 +41,7 @@ class TicketMailImportService
         private MailboxClientInterface $mailbox,
         private RawMessageParser $parser,
         private TicketService $tickets,
+        private SenderIdentityResolver $identity,
     ) {}
 
     /**
@@ -97,11 +103,13 @@ class TicketMailImportService
     {
         $mail = $this->parser->parse($raw);
 
-        // Loop / auto-reply protection
+        // Loop / auto-reply protection. Our own ticket notifications arrive back
+        // in the support mailbox carrying a "[Ticket #NNNNNN]" subject, so
+        // without this they would append a reply to the ticket that sent them.
         if ($mail['auto_submitted']
             || $mail['from_email'] === ''
             || preg_match('/mailer-daemon|postmaster@|no-?reply@/i', $mail['from_email'])
-            || strcasecmp($mail['from_email'], (string) $department->email) === 0) {
+            || $this->isOwnMail($mail, $department)) {
             $this->log($department, $mail, 'skipped_auto');
 
             return 'skipped';
@@ -111,9 +119,15 @@ class TicketMailImportService
         $subject = $mail['subject'] !== '' ? $mail['subject'] : '(no subject)';
         $body = $mail['body_text'] !== '' ? $mail['body_text'] : '(empty message)';
 
-        // Reply to an existing ticket?
-        if (preg_match(self::TID_PATTERN, $subject, $m)) {
-            $ticket = Ticket::where('tid', $m[1])->first();
+        // Reply to an existing ticket? The subject token first, then the
+        // threading headers: a mail client that dropped "[Ticket #551234]"
+        // still names our own Message-ID in In-Reply-To/References.
+        $tid = preg_match(self::TID_PATTERN, $subject, $m)
+            ? $m[1]
+            : TicketMailReferences::ticketIdFrom($mail['in_reply_to'] ?? null, $mail['references'] ?? null);
+
+        if ($tid !== null) {
+            $ticket = Ticket::where('tid', $tid)->first();
 
             if ($ticket && $this->senderMayReply($ticket, $client, $mail['from_email'])) {
                 $attachment = $this->storeAttachments($ticket, $mail['attachments']);
@@ -140,9 +154,39 @@ class TicketMailImportService
             return 'rejected';
         }
 
+        $spam = app(TicketSpamService::class);
+
+        // Who the mail is *from* decided authorization above. Who it is *about*
+        // decides attribution here: a relay under DMARC p=reject carries the
+        // real submitter in Reply-To (audit finding 2). Attribution only - see
+        // SenderIdentityResolver. client_id stays keyed to the From lookup, so
+        // a Reply-To can never attach a ticket to a real client account.
+        $sender = $this->identity->resolve($mail);
+
+        // Our own MX already scored this message; honoring that verdict is the
+        // cheapest gate we have (audit finding 5). New tickets only - a reply
+        // has to clear senderMayReply() first, so dropping a known client's
+        // reply on a header costs more than it saves.
+        //
+        // Exempt mail from a configured relay. rspamd's SPOOF_REPLYTO fires on
+        // *any* relayed form lead - it only stands down when the header From
+        // equals the To address, which a form mailing support@ can never
+        // satisfy - and it alone carries 6.00 of a 5.00 threshold. Honoring
+        // that verdict here would reject every genuine lead, not spam: the
+        // incident message scored 6.20, of which 6.30 was this rule plus
+        // FORGED_SENDER and the remaining content scored -0.10. Keyword and
+        // rate-limit filters below still apply to relayed mail.
+        if (! $sender['used_reply_to'] && $spam->isFlaggedByMx($mail['headers'] ?? [])) {
+            $this->log($department, $mail, 'rejected_mx_spam');
+
+            return 'rejected';
+        }
+
         // Mail is where the spam arrives. The screen that configures the
-        // filters was only ever consulted on the logged-in ticket form.
-        if (app(TicketSpamService::class)->isSpam($mail['from_email'], $subject, $body)) {
+        // filters was only ever consulted on the logged-in ticket form. Keyed
+        // on the resolved address so form leads no longer share one rate-limit
+        // bucket and silently drop after the fifth in an hour (finding 4).
+        if ($spam->isSpam($sender['email'], $subject, $body)) {
             $this->log($department, $mail, 'rejected_spam');
 
             return 'rejected';
@@ -151,8 +195,8 @@ class TicketMailImportService
         $ticket = $this->tickets->createTicket([
             'department_id' => $department->id,
             'client_id' => $client?->id,
-            'name' => $mail['from_name'] ?: ($client ? trim($client->first_name.' '.$client->last_name) : $mail['from_email']),
-            'email' => $mail['from_email'],
+            'name' => $sender['name'] ?: ($client ? trim($client->first_name.' '.$client->last_name) : $sender['email']),
+            'email' => $sender['email'],
             'title' => Str::limit($subject, 250, ''),
             'message' => $body,
             'priority' => 'medium',
@@ -164,9 +208,38 @@ class TicketMailImportService
         }
 
         event(new TicketOpened($ticket->fresh(), false));
-        $this->log($department, $mail, "ticket_created:{$ticket->tid}");
+        $this->log($department, $mail, "ticket_created:{$ticket->tid}", $sender['email']);
 
         return 'created';
+    }
+
+    /**
+     * Is this message one we sent? Matches the deterministic Message-ID we mint
+     * for ticket mail, the header we stamp beside it, and the department's own
+     * addresses.
+     *
+     * Intentionally does NOT treat "From our own domain" as a loop: the
+     * contact form sends as an address on our domain, and skipping that would
+     * discard every form lead.
+     */
+    private function isOwnMail(array $mail, TicketDepartment $department): bool
+    {
+        if (TicketMailReferences::isOwnMessageId($mail['message_id'] ?? null)) {
+            return true;
+        }
+
+        $ownHeader = strtolower(TicketMailReferences::OWN_MAIL_HEADER);
+        if (trim((string) ($mail['headers'][$ownHeader] ?? '')) !== '') {
+            return true;
+        }
+
+        foreach ([$department->email, $department->import_username] as $ours) {
+            if ($ours && strcasecmp($mail['from_email'], (string) $ours) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -218,14 +291,18 @@ class TicketMailImportService
         return $stored ? implode(',', $stored) : null;
     }
 
-    private function log(TicketDepartment $department, array $mail, string $status): void
+    /**
+     * @param  string|null  $email  the resolved sender, when it differs from
+     *                              From - so the log names the real lead.
+     */
+    private function log(TicketDepartment $department, array $mail, string $status, ?string $email = null): void
     {
         try {
             TicketMailLog::create([
                 'date' => now(),
                 'to' => $department->email ?: $department->import_username,
                 'name' => Str::limit((string) $mail['from_name'], 250, ''),
-                'email' => Str::limit((string) $mail['from_email'], 250, ''),
+                'email' => Str::limit($email ?? (string) $mail['from_email'], 250, ''),
                 'subject' => Str::limit((string) $mail['subject'], 250, ''),
                 'message' => Str::limit((string) $mail['body_text'], 5000),
                 'status' => $status,
