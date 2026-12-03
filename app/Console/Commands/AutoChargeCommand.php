@@ -20,6 +20,10 @@ use Illuminate\Console\Command;
  *   07:30  pnlcs:apply-late-fees     overdue invoices grow
  *   08:00  pnlcs:payment-reminders   customers are emailed about what they owe
  *
+ * Those are the default times. The chain starts at the BillingRunTime setting
+ * and every job keeps its distance from that start (App\Support\BillingSchedule),
+ * so the reasoning below holds at whatever hour an operator chooses.
+ *
  * After 06:00 because an invoice has to exist before it can be paid, and a
  * customer whose card works should not wait a day for the money to be taken.
  *

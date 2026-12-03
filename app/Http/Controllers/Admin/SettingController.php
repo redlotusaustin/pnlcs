@@ -91,7 +91,7 @@ class SettingController extends Controller
         'Country', 'DateFormat', 'DefaultLanguage', 'DefaultPaymentMethod', 'Domain', 'CompanyWebsite',
         'DefaultNameserver1', 'DefaultNameserver2', 'DefaultNameserver3', 'DefaultNameserver4', 'DefaultNameserver5',
         'Email', 'EmailFromName', 'MailCopyTo',
-        'InvoiceNumberFormat', 'InvoiceNumberYearlyReset', 'InvoiceDueDays', 'InvoiceDaysBeforeDue', 'ConsolidatedBillingDay', 'InvoiceRenewalsSeparately', 'InvoiceLinePeriodDisplay',
+        'InvoiceNumberFormat', 'InvoiceNumberYearlyReset', 'InvoiceDueDays', 'InvoiceDaysBeforeDue', 'BillingRunTime', 'ConsolidatedBillingDay', 'InvoiceRenewalsSeparately', 'InvoiceLinePeriodDisplay',
         // The invoice document template: the built-in view or an uploaded one.
         // The tax page's two switches (#305).
         'TaxEnabled', 'TaxInclusivePrices',
@@ -177,6 +177,9 @@ class SettingController extends Controller
             'SMTPPort' => 'sometimes|nullable|integer|between:1,65535',
             'SMTPSecurity' => 'sometimes|nullable|in:tls,ssl,none',
             'InvoiceDueDays' => 'sometimes|nullable|integer|min:0',
+            // Required when sent: an empty start time must not quietly become
+            // the default while the operator believes they set something else.
+            'BillingRunTime' => 'sometimes|required|date_format:H:i',
             'InvoiceLinePeriodDisplay' => 'sometimes|nullable|in:cycle,period,cycle_and_period',
             'ConsolidatedBillingDay' => 'sometimes|nullable|integer|between:0,28',
             'AutoSuspensionDays' => 'sometimes|nullable|integer|min:0',
@@ -196,6 +199,8 @@ class SettingController extends Controller
         ]);
 
         $data = $request->only(self::GENERAL_KEYS);
+
+        $this->rejectBillingRunAlreadyUnderWay($data);
 
         // An unticked checkbox is absent from the request, not false - so each
         // one is preceded in the form by a hidden field of the same name
@@ -303,6 +308,30 @@ class SettingController extends Controller
         }
 
         return back()->with('success', __('messages.success.settings_updated'));
+    }
+
+    /**
+     * Refuse a new billing start time whose chain would already be partway
+     * through. The scheduler picks the change up within a minute, and would
+     * then run only the jobs still ahead: suspension and the late fee, without
+     * the card charge that is meant to come first.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    private function rejectBillingRunAlreadyUnderWay(array $data): void
+    {
+        $start = $data['BillingRunTime'] ?? null;
+        if ($start === null || $start === \App\Support\BillingSchedule::start()) {
+            return;
+        }
+
+        if (\App\Support\BillingSchedule::isUnderWay($start, now())) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'BillingRunTime' => __('admin.settings.billing_run_time_under_way'),
+            ]);
+        }
     }
 
     public function testEmail(Request $request)

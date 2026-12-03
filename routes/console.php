@@ -1,6 +1,15 @@
 <?php
 
+use App\Support\BillingSchedule;
 use Illuminate\Support\Facades\Schedule;
+
+// The daily billing chain starts at the BillingRunTime setting (Settings ->
+// General -> Invoicing; 06:00 unless changed) and every job in it keeps a fixed
+// distance from that start — BillingSchedule::OFFSETS. The clock times in the
+// comments below are the defaults. The chain moves as one piece because its
+// order is the point: a time per job would let an operator put the late fee
+// ahead of the charge it must follow.
+$billing = BillingSchedule::times();
 
 // Queue worker — whatever connection this installation is configured for,
 // restarted every 55s to avoid overlap. Naming redis here meant a worker
@@ -8,8 +17,8 @@ use Illuminate\Support\Facades\Schedule;
 // a connection error in the log every minute.
 Schedule::command('queue:work --stop-when-empty --max-time=55 --sleep=3 --tries=3')->everyMinute()->withoutOverlapping();
 
-Schedule::command('pnlcs:generate-invoices')->daily()->at('06:00');
-Schedule::command('pnlcs:mark-overdue')->daily()->at('06:30');
+Schedule::command('pnlcs:generate-invoices')->daily()->at($billing['pnlcs:generate-invoices']);
+Schedule::command('pnlcs:mark-overdue')->daily()->at($billing['pnlcs:mark-overdue']);
 // Collect with stored cards before anything punishes the customer for not
 // having paid. No-op until AutoChargeEnabled is switched on in Settings ->
 // General; the command returns before it reads an invoice. 06:45 is after the
@@ -19,7 +28,7 @@ Schedule::command('pnlcs:mark-overdue')->daily()->at('06:30');
 // withoutOverlapping() is belt: the braces are the unique key on
 // invoice_charge_attempts.invoice_id, which is what actually stops two runs
 // charging one invoice.
-Schedule::command('pnlcs:auto-charge')->daily()->at('06:45')->withoutOverlapping(60);
+Schedule::command('pnlcs:auto-charge')->daily()->at($billing['pnlcs:auto-charge'])->withoutOverlapping(60);
 // The rescue sweep, and it is not collection: no candidate query, no new
 // invoice, nothing that was not already sent to a gateway by a run that died.
 // It has to be frequent because the recovery has a deadline — Stripe keeps an
@@ -28,7 +37,8 @@ Schedule::command('pnlcs:auto-charge')->daily()->at('06:45')->withoutOverlapping
 // rescue was always exactly one hour too late and every interrupted charge was
 // parked for a human. Fifteen minutes is inside the 900-second lease and ahead
 // of the 07:30 late fee, which would change the amount and make the replay
-// unprovable. It returns before it reads anything while the feature is off.
+// unprovable — true wherever the chain starts, since the fee is ninety
+// minutes after it. It returns before it reads anything while the feature is off.
 // An explicit ten-minute mutex expiry, because Laravel's default is 1440
 // minutes: a run killed with SIGKILL leaves a mutex behind, and on a daily job
 // that lands within seconds of the next morning's start — which would skip a
@@ -45,19 +55,19 @@ Schedule::command('pnlcs:auto-charge')->daily()->at('06:45')->withoutOverlapping
 // notification event and the dashboard count), so there is nothing for the
 // background to swallow.
 Schedule::command('pnlcs:auto-charge --rescue')->everyFifteenMinutes()->withoutOverlapping(10)->runInBackground();
-Schedule::command('pnlcs:auto-suspend')->daily()->at('07:00');
+Schedule::command('pnlcs:auto-suspend')->daily()->at($billing['pnlcs:auto-suspend']);
 // No-op until AutoTerminationEnabled is switched on in Settings -> Automation.
-Schedule::command('pnlcs:auto-terminate')->daily()->at('08:00');
+Schedule::command('pnlcs:auto-terminate')->daily()->at($billing['pnlcs:auto-terminate']);
 Schedule::command('pnlcs:domain-sync')
     ->everyFifteenMinutes()
     ->between(\App\Support\ScheduledWindows::DOMAIN_SYNC['start'], \App\Support\ScheduledWindows::DOMAIN_SYNC['end'])
     ->withoutOverlapping(30);
-Schedule::command('pnlcs:payment-reminders')->daily()->at('08:00');
+Schedule::command('pnlcs:payment-reminders')->daily()->at($billing['pnlcs:payment-reminders']);
 Schedule::command('pnlcs:domain-renewal-reminders')->daily()->at('09:15');
 // The registrar float, twice a day. An account that runs dry refuses renewals
 // one customer at a time without ever raising an error.
 Schedule::command('pnlcs:registrar-balance')->twiceDaily(8, 20);
-Schedule::command('pnlcs:apply-late-fees')->daily()->at('07:30');
+Schedule::command('pnlcs:apply-late-fees')->daily()->at($billing['pnlcs:apply-late-fees']);
 Schedule::command('pnlcs:process-cancellations')->daily()->at('02:00');
 Schedule::command('pnlcs:unsuspend-on-payment')->everyThirtyMinutes();
 Schedule::command('pnlcs:cc-expiry-alerts')->monthly();
@@ -110,11 +120,11 @@ Schedule::command('pnlcs:panelica-licenses')->everyFiveMinutes()->withoutOverlap
 // Support mailbox import (IMAP/POP3 → tickets) — every 5 minutes
 Schedule::command('pnlcs:mail-import')->everyFiveMinutes()->withoutOverlapping();
 
-// Exchange rates — daily before invoice generation
-Schedule::command('pnlcs:currency-update')->daily()->at('05:30');
+// Exchange rates — daily, half an hour before invoice generation
+Schedule::command('pnlcs:currency-update')->daily()->at($billing['pnlcs:currency-update']);
 
-// Database backup — daily, before the billing crons
-Schedule::command('pnlcs:db-backup')->daily()->at('04:30')->withoutOverlapping();
+// Database backup — daily, ninety minutes before the billing crons
+Schedule::command('pnlcs:db-backup')->daily()->at($billing['pnlcs:db-backup'])->withoutOverlapping();
 
 // Prune high-volume log/history tables — daily, off-peak
 Schedule::command('pnlcs:prune-logs')->daily()->at('03:45')->withoutOverlapping();
