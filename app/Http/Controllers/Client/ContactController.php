@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\ResolvesClient;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketDepartment;
+use App\Services\FormSpamGuard;
 use App\Services\RecaptchaService;
 use App\Services\TicketService;
 use App\Services\TicketSpamService;
@@ -29,8 +30,12 @@ class ContactController extends Controller
 
     public function submit(Request $request)
     {
-        // Honeypot spam protection
-        if ($request->filled('website_url')) {
+        // The honeypot, and the "was this form open long enough" screen when
+        // the operator has set one. Answered like a success on purpose: a
+        // filler told it was refused retries with the trap left empty, while
+        // one told the message was received moves on. Nothing is stored
+        // either way.
+        if (! app(FormSpamGuard::class)->passes($request)) {
             return back()->with('success', __('messages.success.thank_you'));
         }
         $validated = $request->validate([

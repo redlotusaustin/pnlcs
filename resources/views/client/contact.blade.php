@@ -50,6 +50,7 @@
                     <label class="form-label" for="message">{{ __('common.form.message') }}<span class="req">*</span></label>
                     <textarea id="message" name="message" rows="7" required maxlength="5000" class="form-control" placeholder="{{ __('client.contact.how_can_we_help') }}">{{ old("message") }}</textarea>
                 </div>
+                @include('client.partials.form-spam-guard')
                 @include('client.partials.recaptcha', ['form' => 'contact'])
                 <button type="submit" class="btn btn-primary">{{ __('client.contact.send_message_btn') }}</button>
             </form>

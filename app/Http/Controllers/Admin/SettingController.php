@@ -124,6 +124,8 @@ class SettingController extends Controller
         // Record storefront domain searches (admin.domains.searches); on by default.
         'DomainSearchLog',
         'RecaptchaEnabled', 'RecaptchaTicketsEnabled', 'RecaptchaSignupEnabled', 'RecaptchaLoginEnabled', 'RecaptchaPasswordEnabled', 'RecaptchaSiteKey', 'RecaptchaSecretKey',
+        // The contact form's minimum fill time (App\Services\FormSpamGuard); 0 is off.
+        'FormGuardMinSeconds',
         'EmailVerificationRequired',
         // Seller identity beyond the basics: what a contract, an official
         // invoice and the contact page name. Optional everywhere, required by
@@ -176,6 +178,7 @@ class SettingController extends Controller
             'MailType' => 'sometimes|nullable|in:php_mail,smtp',
             'SMTPPort' => 'sometimes|nullable|integer|between:1,65535',
             'SMTPSecurity' => 'sometimes|nullable|in:tls,ssl,none',
+            'FormGuardMinSeconds' => 'sometimes|nullable|integer|between:0,'.\App\Services\FormSpamGuard::MAX_MIN_SECONDS,
             'InvoiceDueDays' => 'sometimes|nullable|integer|min:0',
             'InvoiceLinePeriodDisplay' => 'sometimes|nullable|in:cycle,period,cycle_and_period',
             'ConsolidatedBillingDay' => 'sometimes|nullable|integer|between:0,28',

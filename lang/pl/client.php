@@ -606,6 +606,7 @@ return [
         'national_id' => 'PESEL',
         'company' => 'Firma',
         'optional' => 'opcjonalnie',
+        'leave_blank' => 'Zostaw to pole puste',
         'phone' => 'Telefon',
     ],
     'form.optional' => 'opcjonalnie',
