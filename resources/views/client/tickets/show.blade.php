@@ -37,14 +37,13 @@
         <span class="pn-msg-date">{{ $ticket->created_at->timezone(display_tz())->format(datetime_fmt()) }}</span>
     </div>
     <div class="pn-msg-body">{{ $ticket->message }}</div>
-    @if($ticket->attachment)
-    <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border, #eee)">
-        <a href="{{ route("client.tickets.attachment", $ticket) }}" style="color:#405189;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-            {{ __('client.tickets.download_attachment') }}
-        </a>
-    </div>
-    @endif
+    @include('partials.attachment-links', [
+        'paths'  => $ticket->attachmentPaths(),
+        'route'  => 'client.tickets.attachment',
+        'params' => ['ticket' => $ticket],
+        'color'  => '#405189',
+        'label'  => __('client.tickets.download_attachment'),
+    ])
 </div>
 
 {{-- Replies --}}
@@ -62,14 +61,13 @@
         <span class="pn-msg-date">{{ $reply->created_at->timezone(display_tz())->format(datetime_fmt()) }}</span>
     </div>
     <div class="pn-msg-body">{{ $reply->message }}</div>
-    @if($reply->attachment)
-    <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border, #eee)">
-        <a href="{{ route("client.tickets.reply.attachment", [$ticket, $reply->id]) }}" style="color:#405189;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">
-            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-            {{ __('client.tickets.download_attachment') }}
-        </a>
-    </div>
-    @endif
+    @include('partials.attachment-links', [
+        'paths'  => $reply->attachmentPaths(),
+        'route'  => 'client.tickets.reply.attachment',
+        'params' => ['ticket' => $ticket, 'replyId' => $reply->id],
+        'color'  => '#405189',
+        'label'  => __('client.tickets.download_attachment'),
+    ])
 </div>
 @endforeach
 

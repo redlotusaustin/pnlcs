@@ -84,3 +84,23 @@ test('an attachment that is not there is not answered with success', function ()
     $this->getJson('/api/v1/getticketattachment?ticketid='.$ticket->id.'&attachmentindex=7', attachmentApiHeaders())
         ->assertNotFound();
 });
+
+test('every file of a message that arrived with several is listed and readable', function () {
+    // The mail importer stores up to five files per message and keeps their
+    // paths in one comma-separated column. Read as a single path, that listed
+    // one file named after the last and found nothing on disk.
+    $ticket = ticketWithFile('the log file');
+    Storage::disk('local')->put('ticket-attachments/1/shot.png', 'the screenshot');
+    $ticket->update(['attachment' => 'ticket-attachments/1/error.txt,ticket-attachments/1/shot.png']);
+
+    $this->getJson('/api/v1/getticketattachment?ticketid='.$ticket->id, attachmentApiHeaders())
+        ->assertOk()
+        ->assertJsonCount(2, 'attachments')
+        ->assertJsonPath('attachments.0.filename', 'error.txt')
+        ->assertJsonPath('attachments.1.filename', 'shot.png');
+
+    $this->getJson('/api/v1/getticketattachment?ticketid='.$ticket->id.'&attachmentindex=1', attachmentApiHeaders())
+        ->assertOk()
+        ->assertJsonPath('filename', 'shot.png')
+        ->assertJsonPath('data', base64_encode('the screenshot'));
+});

@@ -204,17 +204,30 @@ class TicketController extends Controller
         return back()->with('success', __('messages.success.reply_added'));
     }
 
-    public function downloadAttachment(Ticket $ticket, ?int $replyId = null)
+    /** A file attached to the ticket's opening message. */
+    public function downloadAttachment(Ticket $ticket, int $index = 0)
     {
         abort_if($ticket->client_id !== $this->getClientId(), 403);
 
-        if ($replyId) {
-            $reply = $ticket->replies()->findOrFail($replyId);
-            $path = $reply->attachment;
-        } else {
-            $path = $ticket->attachment;
-        }
+        return $this->downloadStored($ticket->attachmentPathAt($index));
+    }
 
+    /**
+     * A file attached to one of the ticket's replies.
+     *
+     * Its own action rather than optional arguments on the one above: route
+     * parameters reach an action in order, so an index after an absent reply
+     * id would arrive as the reply id.
+     */
+    public function downloadReplyAttachment(Ticket $ticket, int $replyId, int $index = 0)
+    {
+        abort_if($ticket->client_id !== $this->getClientId(), 403);
+
+        return $this->downloadStored($ticket->replies()->findOrFail($replyId)->attachmentPathAt($index));
+    }
+
+    private function downloadStored(?string $path)
+    {
         abort_if(! $path || ! Storage::disk('local')->exists($path), 404);
 
         return Storage::disk('local')->download($path, basename($path));

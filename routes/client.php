@@ -302,8 +302,11 @@ Route::prefix('client')->name('client.')->middleware(['banned.ip', 'client.permi
         Route::post('tickets/{ticket}/reply', [TicketController::class, 'reply'])->name('tickets.reply');
         Route::post('tickets/{ticket}/close', [TicketController::class, 'close'])->name('tickets.close');
         Route::post('tickets/{ticket}/feedback', [TicketController::class, 'feedback'])->middleware('throttle:10,1')->name('tickets.feedback');
-        Route::get('tickets/{ticket}/attachment', [TicketController::class, 'downloadAttachment'])->name('tickets.attachment');
-        Route::get('tickets/{ticket}/reply/{replyId}/attachment', [TicketController::class, 'downloadAttachment'])->name('tickets.reply.attachment');
+        // {index?} picks one file out of the comma-separated attachment list;
+        // omitted means the first, so links written before multi-file support
+        // still resolve.
+        Route::get('tickets/{ticket}/attachment/{index?}', [TicketController::class, 'downloadAttachment'])->whereNumber('index')->name('tickets.attachment');
+        Route::get('tickets/{ticket}/reply/{replyId}/attachment/{index?}', [TicketController::class, 'downloadReplyAttachment'])->whereNumber('index')->name('tickets.reply.attachment');
 
         // Downloads (auth required)
         Route::get('downloads', [DownloadController::class, 'index'])->name('downloads.index');
