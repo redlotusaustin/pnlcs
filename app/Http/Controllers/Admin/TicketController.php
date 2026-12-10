@@ -14,7 +14,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class TicketController extends Controller
 {
     /** The same files a customer may attach in the client area. */
-    private const ATTACHMENT_RULE = 'nullable|file|max:10240|mimes:jpg,png,gif,pdf,doc,docx,txt,zip';
+    // Local deviation from stock: `log` stays allowed, as it was before 1.36.0 -
+    // customers paste logs into support tickets and upstream's list drops it.
+    private const ATTACHMENT_RULE = 'nullable|file|max:10240|mimes:jpg,png,gif,pdf,doc,docx,txt,log,zip';
 
     public function index(Request $request)
     {
