@@ -34,9 +34,11 @@ html[data-app="admin"] {
 }
 
 /* ── DARK TOKENS ───────────────────────────────────────────
-   Flips every --pn-* consumer (report headings, muted text,
-   borders — see the pn-vars <style> in the admin layout) and
-   the tokens above in one go. */
+   Flips the content --pn-* tokens (headings, text, muted text,
+   borders, links, badge background, body background — see the
+   pn-vars <style> in the admin layout) and the tokens above in
+   one go. --pn-primary and --pn-danger are left at their brand
+   values, like the --theme-* tokens. */
 html[data-app="admin"][data-theme="dark"] {
     --card: #1e293b;
     --text: #d5deeb;
@@ -62,6 +64,19 @@ html[data-app="admin"][data-theme="dark"] body {
 }
 html[data-app="admin"][data-theme="dark"] a { color: #6f9fd8; }
 html[data-app="admin"][data-theme="dark"] a:hover { color: #8ab4e8; }
+
+/* The rule above is specific enough to beat app.css's own link colours, which
+   are not !important. Restore the three that must not change: the nav and
+   footer links keep white on navy (the navy chrome carries over, see header),
+   and .btn-info keeps its white label. The other button families already use
+   !important in app.css. */
+html[data-app="admin"][data-theme="dark"] .navigation a,
+html[data-app="admin"][data-theme="dark"] .navigation a:hover { color: #fff; }
+html[data-app="admin"][data-theme="dark"] .footerbar a { color: rgba(255,255,255,0.8); }
+html[data-app="admin"][data-theme="dark"] .footerbar a:hover { color: #fff; }
+html[data-app="admin"][data-theme="dark"] .btn-info,
+html[data-app="admin"][data-theme="dark"] .btn-info:hover { color: #fff; }
+
 html[data-app="admin"][data-theme="dark"] ::-webkit-scrollbar-thumb { background: #3a4a63; }
 
 /* ── CONTENT AREA & HEADINGS ── */
@@ -306,43 +321,48 @@ html[data-app="admin"][data-theme="dark"] .text-primary { color: #6f9fd8; }
 
 /* ── AUTH PAGES (login / two-factor) ──
    These pages are standalone (own <html>, inline styles). The
-   blades carry admin-auth-* class hooks added for this sheet. */
+   blades carry admin-auth-* class hooks added for this sheet.
+   Every property these rules set is also set in the element's
+   inline style, so they need !important to take effect at all —
+   same reason as the surface rules above. */
 html[data-app="admin"][data-theme="dark"] .admin-auth-card {
-    background: #1e293b;
-    border-color: #2e3d57;
-    color: #d5deeb;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    background: #1e293b !important;
+    border-color: #2e3d57 !important;
+    color: #d5deeb !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4) !important;
 }
-html[data-app="admin"][data-theme="dark"] .admin-auth-sub { color: #8fa1b8; }
-html[data-app="admin"][data-theme="dark"] .admin-auth-hint { color: #8fa1b8; }
+html[data-app="admin"][data-theme="dark"] .admin-auth-sub { color: #8fa1b8 !important; }
+html[data-app="admin"][data-theme="dark"] .admin-auth-hint { color: #8fa1b8 !important; }
 html[data-app="admin"][data-theme="dark"] .admin-auth-error {
-    background: #331b1b;
-    border-color: #5a2525;
-    color: #f3a6a0;
+    background: #331b1b !important;
+    border-color: #5a2525 !important;
+    color: #f3a6a0 !important;
 }
 html[data-app="admin"][data-theme="dark"] .admin-auth-success {
-    background: #12291a;
-    border-color: #1d4228;
-    color: #7fd694;
+    background: #12291a !important;
+    border-color: #1d4228 !important;
+    color: #7fd694 !important;
 }
 html[data-app="admin"][data-theme="dark"] .admin-auth-code {
-    background: #142036;
-    border-color: #2e3d57;
-    color: #d5deeb;
+    background: #142036 !important;
+    border-color: #2e3d57 !important;
+    color: #d5deeb !important;
 }
 html[data-app="admin"][data-theme="dark"] .admin-auth-ghost {
-    background: none;
-    color: #8fa1b8;
+    background: none !important;
+    color: #8fa1b8 !important;
 }
 
 /* ═════════════════════════════════════════════════════════════
    INLINE-STYLE SWEEP
-   ~1,200 admin views carry hardcoded light colors in style=""
-   attributes. Stylesheet !important beats a non-important inline
-   style, so this mechanical layer re-maps the exact patterns that
-   exist in the blades (both spacing spellings). It is safe to
-   delete entries as views get tokenized — unmatched selectors
-   cost nothing.
+   About 1,200 style="" attributes across the admin views carry a
+   hardcoded light color. Stylesheet !important beats a
+   non-important inline style, so this mechanical layer re-maps
+   the most common patterns (both spacing spellings). It is not
+   exhaustive in either direction: some entries match nothing
+   today, and some light inline colors are not covered. It is
+   safe to delete entries as views get tokenized — unmatched
+   selectors cost nothing.
    ═════════════════════════════════════════════════════════════ */
 
 /* White / near-white inline surfaces → surfaces */
@@ -421,7 +441,9 @@ html[data-app="admin"][data-theme="dark"] [style*="border: 1px solid #eee"],
 html[data-app="admin"][data-theme="dark"] [style*="border:1px solid #e5e5e5"],
 html[data-app="admin"][data-theme="dark"] [style*="border: 1px solid #e5e5e5"],
 html[data-app="admin"][data-theme="dark"] [style*="border:1px solid #e5e7eb"],
-html[data-app="admin"][data-theme="dark"] [style*="border: 1px solid #e5e7eb"] { border-color: #2e3d57 !important; }
+html[data-app="admin"][data-theme="dark"] [style*="border: 1px solid #e5e7eb"],
+html[data-app="admin"][data-theme="dark"] [style*="border:1px solid #e2e8f0"],
+html[data-app="admin"][data-theme="dark"] [style*="border: 1px solid #e2e8f0"] { border-color: #2e3d57 !important; }
 html[data-app="admin"][data-theme="dark"] [style*="border-top:1px solid #ddd"],
 html[data-app="admin"][data-theme="dark"] [style*="border-top: 1px solid #ddd"],
 html[data-app="admin"][data-theme="dark"] [style*="border-top:1px solid #eee"],
@@ -437,4 +459,3 @@ html[data-app="admin"][data-theme="dark"] [style*="border-bottom:1px solid #eee"
 html[data-app="admin"][data-theme="dark"] [style*="border-bottom:1px solid #e5e5e5"],
 html[data-app="admin"][data-theme="dark"] [style*="border-bottom:1px solid #e5e7eb"],
 html[data-app="admin"][data-theme="dark"] [style*="border-bottom:1px solid #ebebeb"] { border-bottom-color: #2e3d57 !important; }
-

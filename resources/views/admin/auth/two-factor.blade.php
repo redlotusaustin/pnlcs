@@ -14,7 +14,7 @@
 <div style="width:100%;max-width:400px;padding:20px;">
     <div style="text-align:center;margin-bottom:24px;">
         @include('admin.auth.partials.mark')
-        <h2 style="margin:0;font-size:20px;font-weight:600;color:var(--pn-heading,#1e293b);">{{ __('admin.auth.two_factor_title') }}</h2>
+        <h2 style="margin:0;font-size:20px;font-weight:600;color:var(--pn-heading,#333);">{{ __('admin.auth.two_factor_title') }}</h2>
         <p class="admin-auth-sub" style="margin:6px 0 0;color:#888;font-size:14px;">{{ __('admin.auth.two_factor_desc') }}</p>
     </div>
 
@@ -26,7 +26,7 @@
         <form method="POST" action="{{ route('admin.2fa.verify.submit') }}">
             @csrf
             <div style="margin-bottom:16px;">
-                <label style="display:block;font-size:13px;font-weight:500;margin-bottom:6px;color:var(--pn-muted,#555);">{{ __('admin.auth.verification_code') }}</label>
+                <label style="display:block;font-size:13px;font-weight:500;margin-bottom:6px;color:var(--pn-muted,#333);">{{ __('admin.auth.verification_code') }}</label>
                 <input type="text" name="code" autofocus autocomplete="one-time-code" inputmode="numeric" maxlength="9" class="admin-auth-code"
                        style="width:100%;padding:12px;border:1px solid #ddd;border-radius:6px;font-size:22px;text-align:center;letter-spacing:6px;box-sizing:border-box;background:#fff;color:#333;" placeholder="000000">
             </div>

@@ -236,13 +236,6 @@
                 </a>
             </li>
 
-            {{-- Dark mode toggle (cookie: pnlcs_admin_theme) --}}
-            <li style="float:left; width:auto;">
-                <a href="#" onclick="event.preventDefault(); toggleAdminDarkMode();" title="{{ __('admin.appearance.dark_mode') }}" aria-label="{{ __('admin.appearance.dark_mode') }}" style="cursor:pointer;">
-                    <i class="fas fa-moon" id="adminDarkIconMoon"></i><i class="fas fa-sun" id="adminDarkIconSun" style="display:none;"></i>
-                </a>
-            </li>
-
             {{-- Setup / Config --}}
             <li class="has-dropdown" style="float:left; width:auto; position:relative;">
                 <a href="#" onclick="event.preventDefault();"><i class="fas fa-cogs"></i> {{ __('admin.nav.setup') }}</a>
