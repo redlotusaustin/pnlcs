@@ -67,7 +67,6 @@
         <div class="form-group">
             <label class="form-label">{{ __('admin.email_templates.from_name') }}</label>
             <input type="text" name="from_name" value="{{ $tpl->from_name }}" class="form-control">
-            <div style="font-size:12px;color:#777;margin-top:4px;">{{ __('admin.email_templates.from_hint') }}</div>
         </div>
         <div class="form-group">
             <label class="form-label">{{ __('admin.email_templates.from_email') }}</label>

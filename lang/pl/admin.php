@@ -1535,6 +1535,7 @@ return [
         'from_email' => 'E-mail nadawcy',
         'from_hint' => 'Zastępuje globalnego nadawcę dla tego szablonu. Pozostaw puste, aby użyć domyślnego systemowego.',
         'subject_tid_warning' => 'Temat szablonu zgłoszenia bez {ticket_id} zrywa wątek: odpowiedzi nie mogą zostać dopasowane do zgłoszenia i utworzą nowe. Zapisano mimo to — dodaj {ticket_id} (np. "[Ticket #{ticket_id}]"), aby zachować wątek.',
+        'from_hint' => 'Wysyła tę wiadomość z innego adresu. Nazwa jest używana tylko wtedy, gdy podano adres. Pozostaw puste, aby użyć domyślnego nadawcy (w wiadomościach zgłoszeń - adresu działu, jeśli go ma).',
         'source_builtin' => 'Bez zmian: ta wiadomość jest wysyłana we wbudowanym wyglądzie. Jeśli zmienisz tekst poniżej, zostanie wysłany Twój tekst.',
         'source_custom' => 'Dla tej wiadomości wysyłany jest Twój tekst poniżej zamiast wbudowanej wiadomości.',
         'use_builtin' => 'Użyj wbudowanej wiadomości',

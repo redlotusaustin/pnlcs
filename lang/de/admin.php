@@ -1535,6 +1535,7 @@ return [
         'from_email' => 'Absender-E-Mail',
         'from_hint' => 'Überschreibt den globalen Absender für diese Vorlage. Leer lassen für den Systemstandard.',
         'subject_tid_warning' => 'Ein Ticket-Vorlagenbetreff ohne {ticket_id} reißt den Thread ab: Antworten können dem Ticket nicht mehr zugeordnet werden und öffnen neue. Trotzdem gespeichert - fügen Sie {ticket_id} hinzu (z. B. "[Ticket #{ticket_id}]"), um die Zuordnung zu erhalten.',
+        'from_hint' => 'Sendet diese E-Mail von einer anderen Adresse. Der Name wird nur verwendet, wenn eine Adresse eingetragen ist. Leer lassen für den Standardabsender (bei Ticket-E-Mails die Adresse der Abteilung, sofern sie eine hat).',
         'source_builtin' => 'Unverändert: Diese E-Mail wird im eingebauten Design versendet. Wenn Sie den Text unten ändern, wird stattdessen Ihr Text gesendet.',
         'source_custom' => 'Für diese E-Mail wird Ihr Text unten anstelle der eingebauten E-Mail gesendet.',
         'use_builtin' => 'Eingebaute E-Mail verwenden',

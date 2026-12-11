@@ -1535,6 +1535,7 @@ return [
         'from_email' => 'From email',
         'from_hint' => 'Overrides the global sender for this template. Leave empty to use the system default.',
         'subject_tid_warning' => 'A ticket template subject without {ticket_id} severs the thread: replies can no longer be matched back to the ticket and will open new ones. Saved anyway - add {ticket_id} (e.g. "[Ticket #{ticket_id}]") to keep threading.',
+        'from_hint' => 'Sends this email from a different address. The name is used only when an address is set. Leave empty for the default sender (for ticket email, the department\'s address when it has one).',
         'source_builtin' => 'Not changed: this email goes out in the built-in design. Change the text below and your text is sent instead.',
         'source_custom' => 'Your text below is sent for this email, in place of the built-in one.',
         'use_builtin' => 'Use the built-in email',
