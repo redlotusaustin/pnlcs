@@ -3538,6 +3538,7 @@ return [
         'import_protocol_unknown' => '该协议不由面板或任何已启用的模块提供。',
         'import_protocol_unavailable' => '不可用',
         'email_hint_text' => '（客户来信的地址；用于导入邮件）',
+        'in_use_by_tickets' => '“:name”仍有 :count 个工单，因此无法删除。请先将它们移至其他部门。',
     ],
     'ticket_departments.import_allow_unknown' => '接受未知发件人的邮件（将创建不关联客户账户的工单）',
     'ticket_departments.import_delete' => '导入后从邮箱中删除邮件',

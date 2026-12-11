@@ -3539,6 +3539,7 @@ return [
         'import_protocol_unknown' => 'This protocol is not provided by the panel or any active module.',
         'import_protocol_unavailable' => 'Unavailable',
         'email_hint_text' => ' (the address customers write to; used to import their mail)',
+        'in_use_by_tickets' => '":name" still holds :count ticket(s), so it cannot be deleted. Move them to another department first.',
     ],
     'ticket_departments.import_allow_unknown' => 'Accept mail from unknown senders (creates ticket without a client account)',
     'ticket_departments.import_delete' => 'Delete messages from the mailbox after import',
