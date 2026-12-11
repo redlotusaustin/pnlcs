@@ -10,6 +10,7 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Services\Module\ModuleRegistry;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\Servers\Proxmox\ProxmoxModule;
@@ -105,11 +106,25 @@ class ServerAccountSync
     }
 
     /**
+     * The services an account on this server may be linked to: sold by a
+     * product this server's module provisions, still open, and not already
+     * assigned to a different server (linkExisting() refuses those).
+     *
+     * @return Builder<Service>
+     */
+    public function linkableServices(Server $server): Builder
+    {
+        return Service::query()
+            ->whereIn('product_id', $this->products($server)->pluck('id'))
+            ->whereNotIn('status', self::CLOSED_STATUSES)
+            ->where(fn ($query) => $query->whereNull('server_id')->orWhere('server_id', $server->id));
+    }
+
+    /**
      * Link an account that already exists on the server to a service that
      * already exists in the panel - the panel was adopted after the billing
      * records, and creating a duplicate service would be wrong.
-     */
-    /**
+     *
      * @param  array<string, mixed>  $account
      * @return array{success: bool, message: string, service: ?Service}
      */
@@ -124,12 +139,26 @@ class ServerAccountSync
             return ['success' => false, 'message' => __('admin.server_sync.service_already_linked', ['id' => $service->id]), 'service' => null];
         }
 
+        // The account lives on this server, so the service has to point here.
+        // One already pinned elsewhere is a contradiction only the operator can
+        // resolve - adopting it would act against the wrong machine.
+        if ($service->server_id !== null && (int) $service->server_id !== (int) $server->id) {
+            return ['success' => false, 'message' => __('admin.server_sync.service_other_server', ['id' => $service->id, 'server' => $service->server_id]), 'service' => null];
+        }
+
         try {
             return DB::transaction(function () use ($server, $module, $account, $service, $by): array {
                 // The service's own records win: only what is still empty is
                 // filled from the account, so linking does not rewrite billing.
                 if (! $service->domain && ($account['domain'] ?? '') !== '' && ($account['kind'] ?? null) !== 'reseller') {
                     $service->forceFill(['domain' => $account['domain']])->save();
+                }
+
+                // Without this the service keeps a null server_id, and
+                // AbstractServerModule::getServer() later picks a server by
+                // group and persists that guess - which can be the wrong one.
+                if ($service->server_id === null) {
+                    $service->forceFill(['server_id' => $server->id])->save();
                 }
 
                 $this->claimAccount($module, $service, $account);
@@ -146,8 +175,9 @@ class ServerAccountSync
     /**
      * Take over the account from the module's point of view: its linkAccount
      * hook when the module provides one, the panel-user fallback otherwise.
+     *
+     * @param  array<string, mixed>  $account
      */
-    /** @param  array<string, mixed>  $account */
     private function claimAccount(object $module, Service $service, array $account): void
     {
         if (is_callable([$module, 'linkAccount'])) {
@@ -159,8 +189,10 @@ class ServerAccountSync
             return;
         }
 
+        // Merged, not replaced: a service that already exists can carry module
+        // state of its own, and the claim only adds the account to it.
         $service->forceFill([
-            'module_data' => ['panelica_user_id' => $account['id']],
+            'module_data' => array_merge((array) $service->module_data, ['panelica_user_id' => $account['id']]),
             'username' => $service->username ?: ($account['domain'] ?: null),
         ])->save();
     }

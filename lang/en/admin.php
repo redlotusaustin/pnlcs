@@ -4391,6 +4391,8 @@ return [
         'link_help' => 'Pick an existing service instead of creating a new one for this account.',
         'linked' => ':count accounts linked to existing services.',
         'service_already_linked' => 'Service #:id is already linked to an account.',
+        'link_placeholder' => 'Existing service #',
+        'service_other_server' => 'Service #:id is assigned to server #:server, so it cannot be linked to an account on this one. Move the service first.',
         'button' => 'Sync accounts',
         'title' => 'Accounts on :name',
         'back' => 'Back to servers',
