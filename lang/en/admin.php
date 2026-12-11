@@ -4135,6 +4135,7 @@ return [
     'tickets.bulk_deleted_blocked' => ':deleted tickets deleted; :blocked address(es) blocked.',
     'tickets.select_none' => 'Select at least one ticket.',
     'tickets.only_guests' => 'Only tickets without an account',
+    'tickets.only_mine' => 'Assigned to me',
     'tickets.guest' => 'No account',
     'updates' => [
         'title' => 'Updates',

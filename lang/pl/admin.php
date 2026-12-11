@@ -4125,6 +4125,7 @@ return [
     'tickets.bulk_deleted_blocked' => 'Usunięto zgłoszenia: :deleted; zablokowano adresy: :blocked.',
     'tickets.select_none' => 'Zaznacz co najmniej jedno zgłoszenie.',
     'tickets.only_guests' => 'Tylko zgłoszenia bez konta',
+    'tickets.only_mine' => 'Przypisane do mnie',
     'tickets.guest' => 'Bez konta',
     'updates' => [
         'title' => 'Aktualizacje',
