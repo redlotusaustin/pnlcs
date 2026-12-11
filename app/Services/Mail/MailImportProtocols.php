@@ -10,7 +10,7 @@ namespace App\Services\Mail;
  *
  * Registration is per-process state, rebuilt on every boot, so an uninstalled
  * module's protocols simply stop being offered - and a department still set
- * to one is DISPLAYED with its stored value rather than silently rewritten.
+ * to one keeps its stored value, which the form shows marked as unavailable.
  */
 class MailImportProtocols
 {
@@ -33,10 +33,14 @@ class MailImportProtocols
         }
     }
 
-    /** A protocol name the form may show and validation may accept. */
+    /**
+     * A protocol name the form may show and validation may accept. Matched
+     * exactly: consumers compare the stored string with ===, so a value that
+     * only differs in case is not the same protocol.
+     */
     public static function knows(string $protocol): bool
     {
-        return array_key_exists(strtolower(trim($protocol)), static::all());
+        return array_key_exists($protocol, static::all());
     }
 
     /** Test support: forget everything registered. */

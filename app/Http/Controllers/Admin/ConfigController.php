@@ -64,6 +64,7 @@ use App\Models\TicketStatus;
 use App\Models\TodoItem;
 use App\Models\Transaction;
 use App\Rules\EmailList;
+use App\Services\Mail\MailImportProtocols;
 use App\Services\Module\ModuleConfigService;
 use App\Services\Module\ModuleManifestResolver;
 use App\Services\Module\ModuleRegistry;
@@ -1600,10 +1601,10 @@ class ConfigController extends Controller
         $v = $request->validate([
             'name' => 'required', 'description' => 'nullable|string', 'email' => 'nullable|email',
             'clients_only' => 'boolean', 'hidden' => 'boolean', 'sort_order' => 'nullable|integer', 'feedback_request' => 'boolean',
-            // Modules can offer further protocols (MailImportProtocols); an
-            // unknown one is rejected loudly rather than silently rewritten.
+            // Modules can offer further protocols (MailImportProtocols); one
+            // nothing provides is rejected with a message of its own.
             'import_protocol' => ['nullable', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! \App\Services\Mail\MailImportProtocols::knows((string) $value)) {
+                if (! is_string($value) || ! MailImportProtocols::knows($value)) {
                     $fail(__('admin.ticket_departments.import_protocol_unknown'));
                 }
             }],
