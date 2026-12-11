@@ -43,18 +43,27 @@ class StaffReplyBody
     /** What an "On ... wrote:" line names that a sentence ending in a colon does not: an address, a time or a year. */
     private const ATTRIBUTION_DETAIL = '/<[^>\s]+@[^>\s]+>|\d{1,2}[:.]\d{2}|\b(?:19|20)\d{2}\b/';
 
+    /** What a mail client writes in the plain text where an inline image sits. */
+    public const IMAGE_PLACEHOLDER = '/^\s*\[(?:image|cid):[^\]]*\]\s*$/i';
+
     /**
+     * $signerName is the name on the replying staff account. Mail clients
+     * that put the signature above the quoted mail, without the "-- " line,
+     * leave nothing else to tell it from the answer; a line that is exactly
+     * that name is where it starts.
+     *
      * @return array{text: string, safe: bool, note: bool}
      *                                                     text: the reply with the trail removed;
      *                                                     safe: whether it may be shown to the customer;
      *                                                     note: whether the member of staff asked for an internal note.
      */
-    public function clean(string $bodyText): array
+    public function clean(string $bodyText, ?string $signerName = null): array
     {
         $lines = preg_split('/\R/', $bodyText) ?: [];
 
         $cut = $this->firstCut($lines);
         $kept = $cut === null ? $lines : $this->dropAttribution(array_slice($lines, 0, $cut));
+        $kept = $this->dropSignature($kept, $signerName);
 
         $text = trim(implode("\n", $kept));
         $note = (bool) preg_match('/^#\s*notes?\b[:\s]*/i', $text, $tag);
@@ -71,6 +80,46 @@ class StaffReplyBody
                 && ! preg_match(StaffReplyToken::TOKEN_PATTERN, $text),
             'note' => $note,
         ];
+    }
+
+    /**
+     * Ends the reply at the first line that is exactly the sender's own name
+     * (below at least one line of answer), and takes the image placeholders
+     * standing right above it. Only exact, whole-line matches: a name inside
+     * a sentence is part of the answer.
+     *
+     * @param  list<string>  $kept
+     * @return list<string>
+     */
+    private function dropSignature(array $kept, ?string $signerName): array
+    {
+        $name = $this->normalizeName((string) $signerName);
+        if (mb_strlen($name) < 3) {
+            return $kept;
+        }
+
+        $answered = false;
+        foreach ($kept as $i => $line) {
+            if ($answered && $this->normalizeName($line) === $name) {
+                $kept = array_slice($kept, 0, $i);
+                while ($kept !== [] && (trim(end($kept)) === '' || preg_match(self::IMAGE_PLACEHOLDER, end($kept)))) {
+                    array_pop($kept);
+                }
+
+                return $kept;
+            }
+            $answered = $answered || (trim($line) !== '' && ! preg_match(self::IMAGE_PLACEHOLDER, $line));
+        }
+
+        return $kept;
+    }
+
+    /** Lower case, single spaces, without the *bold* marks and trailing comma a mail client adds. */
+    private function normalizeName(string $text): string
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '', " \t*_,");
+
+        return mb_strtolower($text);
     }
 
     /**

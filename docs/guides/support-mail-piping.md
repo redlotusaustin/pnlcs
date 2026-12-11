@@ -106,6 +106,17 @@ How it works:
   notification and anything under it are removed. The reply also ends at the
   first quoted line (`>`) or signature delimiter (`-- `), so write the answer
   above any quoted text.
+- **Signatures.** A signature below the quoted text, or after a `-- ` line, is
+  never published. For mail clients that put it above the quoted text with no
+  such line, the reply ends at the first line that is exactly the member of
+  staff's own name as it is on their staff account (first and last name), so
+  a signature must start with that name to be removed. A greeting such as
+  "Best," above the name stays. In Gmail, unticking **Insert signature before
+  quoted text in replies** (Settings → General → Signature) puts the signature
+  where it is always removed.
+- An image inside the text (a signature logo) is not attached to the published
+  reply unless the reply itself still shows an image; real attachments always
+  are.
 - A reply whose first line is `#note` is saved as an **internal note** instead.
   Nobody is emailed. Files attached to it are not kept; the note says so.
 - If the importer cannot be sure what the reply is, the whole text is saved as

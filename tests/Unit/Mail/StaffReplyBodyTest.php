@@ -209,3 +209,46 @@ it('takes #notes and "#note:" for the note tag too', function () {
     expect(cleanReply("#notes waiting on the registrar\n\n> quoted"))->toBe(['text' => 'waiting on the registrar', 'safe' => true, 'note' => true])
         ->and(cleanReply("#note: waiting on the registrar\n\n> quoted"))->toBe(['text' => 'waiting on the registrar', 'safe' => true, 'note' => true]);
 });
+
+// ---------------------------------------------------------------------------
+// A signature above the quoted mail, with no "-- " line before it
+// ---------------------------------------------------------------------------
+
+it('ends the reply at the line that is the sender\'s own name', function () {
+    $body = "This is a reply with some really useful information.\n\n\n[image: Photo]\n\nRuben Ramirez\n\nCEO\n\nAcme Hosting\n\nruben@example.test\n\nhttps://example.test\n\n"
+        ."On Thu, Dec 10, 2026 at 3:04 PM Support <support@example.test> wrote:\n\n> ".StaffReplyBody::MARKER."\n> A new support ticket has been opened.";
+
+    expect((new StaffReplyBody)->clean($body, 'Ruben Ramirez'))
+        ->toBe(['text' => 'This is a reply with some really useful information.', 'safe' => true, 'note' => false]);
+});
+
+it('knows the name in bold, in another case and with a comma', function (string $line) {
+    $body = "Fixed.\n\n{$line}\nCEO\n\n> ".StaffReplyBody::MARKER;
+
+    expect((new StaffReplyBody)->clean($body, 'Ruben  Ramirez')['text'])->toBe('Fixed.');
+})->with(['*Ruben Ramirez*', 'RUBEN RAMIREZ', 'Ruben Ramirez,', '  ruben   ramirez  ']);
+
+it('keeps a name that is part of the answer', function () {
+    $body = "Ruben Ramirez\nwill call you at noon. Ask for Ruben Ramirez at the desk.\n\n> ".StaffReplyBody::MARKER;
+
+    expect((new StaffReplyBody)->clean($body, 'Ruben Ramirez')['text'])
+        ->toBe("Ruben Ramirez\nwill call you at noon. Ask for Ruben Ramirez at the desk.");
+});
+
+it('keeps a sign-off phrase and cuts from the name', function () {
+    $body = "Done.\n\nBest,\nRuben Ramirez\nPhone: 555 0100\nEmail: ruben@example.test\n\n> ".StaffReplyBody::MARKER;
+
+    expect((new StaffReplyBody)->clean($body, 'Ruben Ramirez'))
+        ->toBe(['text' => "Done.\n\nBest,", 'safe' => true, 'note' => false]);
+});
+
+it('cuts nothing without a usable name', function (?string $name) {
+    $body = "Done.\n\nRuben Ramirez\nCEO\n\n> ".StaffReplyBody::MARKER;
+
+    expect((new StaffReplyBody)->clean($body, $name)['text'])->toBe("Done.\n\nRuben Ramirez\nCEO");
+})->with([null, '', ' ', 'Al']);
+
+it('does not let a signature cut make an unmarked reply publishable', function () {
+    expect((new StaffReplyBody)->clean("Done.\n\nRuben Ramirez\nCEO", 'Ruben Ramirez'))
+        ->toBe(['text' => 'Done.', 'safe' => false, 'note' => false]);
+});

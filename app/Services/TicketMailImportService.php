@@ -263,7 +263,8 @@ class TicketMailImportService
             return 'rejected';
         }
 
-        $reply = $this->staffBody->clean($body);
+        $reply = $this->staffBody->clean($body, $admin->full_name);
+        $attachments = $this->filesOfReply($mail['attachments'] ?? [], $reply['text']);
 
         // Asked for with "#note", or a body whose quoted trail could not be
         // told from the answer: kept for colleagues, shown to no customer.
@@ -271,7 +272,7 @@ class TicketMailImportService
         if ($reply['note'] || ! $reply['safe']) {
             // Notes carry no files. Say so in the note rather than lose them
             // without a word: the sender still has the originals.
-            $files = count($mail['attachments'] ?? []);
+            $files = count($attachments);
 
             TicketNote::create([
                 'ticket_id' => $ticket->id,
@@ -289,7 +290,7 @@ class TicketMailImportService
             return 'replied';
         }
 
-        $attachment = $this->storeAttachments($ticket, $mail['attachments']);
+        $attachment = $this->storeAttachments($ticket, $attachments);
 
         $posted = $this->tickets->addReply($ticket, [
             'admin' => $admin->username,
@@ -304,6 +305,21 @@ class TicketMailImportService
         $this->log($department, $mail, "staff_reply_added:{$ticket->tid}:a{$admin->id}");
 
         return 'replied';
+    }
+
+    /**
+     * The files that belong to an emailed staff reply. An inline image is
+     * kept only while the reply still shows where an image sits: once the
+     * signature is cut away, its logo is not a file the customer was sent.
+     *
+     * @param  array<int, array{filename: string, mime: string, content: string, inline?: bool}>  $attachments
+     * @return array<int, array{filename: string, mime: string, content: string, inline?: bool}>
+     */
+    private function filesOfReply(array $attachments, string $replyText): array
+    {
+        $showsImage = (bool) preg_match('/\[(?:image|cid):[^\]]*\]/i', $replyText);
+
+        return array_values(array_filter($attachments, fn (array $file) => $showsImage || ! ($file['inline'] ?? false)));
     }
 
     /**

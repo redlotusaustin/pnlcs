@@ -658,3 +658,52 @@ it('leaves other mail without a ticket Message-ID', function () {
     expect($sent[0]->getHeaders()->has(TicketMailReferences::OWN_MAIL_HEADER))->toBeFalse()
         ->and($sent[0]->getHeaders()->get('Message-ID')?->getBodyAsString() ?? '')->not->toContain('ticket-');
 });
+
+// ---------------------------------------------------------------------------
+// The sender's signature and its logo stay out of the published reply
+// ---------------------------------------------------------------------------
+
+function serMultipart(string $to, Ticket $ticket, string $text, array $parts): string
+{
+    $raw = "Delivered-To: {$to}\r\nFrom: Jane Agent <jane@staff.example.test>\r\nTo: {$to}\r\n"
+        ."Subject: Re: [Ticket #{$ticket->tid}] Mail delivery is failing\r\n"
+        ."Content-Type: multipart/related; boundary=\"OUTER\"\r\n\r\n"
+        ."--OUTER\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n".$text."\r\n";
+
+    foreach ($parts as $headers) {
+        $raw .= "--OUTER\r\n".$headers."Content-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode('binary'))."\r\n";
+    }
+
+    return $raw."--OUTER--\r\n";
+}
+
+it('publishes an emailed reply without the sender\'s signature or its logo', function () {
+    Storage::fake('local');
+    $name = $this->admin->full_name;
+
+    $raw = serMultipart($this->replyTo, $this->ticket, serQuoted("Restarted the service.\n\n[image: Photo]\n\n{$name}\n\nCEO\n\nAcme Hosting"), [
+        "Content-Type: image/png; name=\"photo.png\"\r\nContent-Disposition: inline; filename=\"photo.png\"\r\nContent-ID: <ii_logo>\r\n",
+        "Content-Type: text/plain; name=\"mail.log\"\r\nContent-Disposition: attachment; filename=\"mail.log\"\r\n",
+    ]);
+
+    expect(serImport($raw))->toBe('replied');
+
+    $reply = TicketReply::where('ticket_id', $this->ticket->id)->sole();
+
+    expect($reply->message)->toBe('Restarted the service.')
+        // Stored under a random name: one file, the log, and no image.
+        ->and($reply->attachment)->toEndWith('.log')
+        ->not->toContain(',')
+        ->not->toContain('.png');
+});
+
+it('keeps an inline image the reply itself shows', function () {
+    Storage::fake('local');
+
+    $raw = serMultipart($this->replyTo, $this->ticket, serQuoted("See the screenshot:\n[image: screen.png]\nThat is the setting."), [
+        "Content-Type: image/png; name=\"screen.png\"\r\nContent-Disposition: inline; filename=\"screen.png\"\r\nContent-ID: <ii_screen>\r\n",
+    ]);
+
+    expect(serImport($raw))->toBe('replied')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->attachment)->toEndWith('.png');
+});

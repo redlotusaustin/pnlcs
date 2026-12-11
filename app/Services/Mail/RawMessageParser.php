@@ -60,6 +60,9 @@ class RawMessageParser
                 'filename' => $p['filename'],
                 'mime'     => $p['mime'],
                 'content'  => $p['content'],
+                // An image the mail client placed inside the text (a signature
+                // logo, a pasted screenshot) rather than attached to it.
+                'inline'   => $p['inline'] ?? false,
             ], $attachments),
         ];
     }
@@ -208,11 +211,17 @@ class RawMessageParser
             $content = $this->toUtf8($content, $charset);
         }
 
+        $inline = $isAttachment
+            && str_starts_with($mime, 'image/')
+            && ! str_starts_with($disposition, 'attachment')
+            && trim($headers['content-id'] ?? '') !== '';
+
         $parts[] = [
             'mime'          => $mime,
             'content'       => $content,
             'filename'      => $filename ?? '',
             'is_attachment' => $isAttachment,
+            'inline' => $inline,
         ];
     }
 
