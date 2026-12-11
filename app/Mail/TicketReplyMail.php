@@ -32,6 +32,7 @@ class TicketReplyMail extends Mailable implements ShouldQueue
         public Ticket $ticket,
         public string $replyMessage,
         public bool $isStaffReply = false,
+        public ?int $replyId = null,
         ?string $staffReplyTo = null
     ) {
         $this->staffReplyTo = $staffReplyTo;
@@ -96,29 +97,29 @@ class TicketReplyMail extends Mailable implements ShouldQueue
     }
 
     /**
-     * A file the staff member attached to this reply rides the email, so a
-     * customer who answers by mail still receives it. Inbound attachments
-     * (on the customer's own messages) are not re-sent: the customer already
-     * has them.
+     * Files the staff member attached to this reply ride the email, so a
+     * customer who reads by mail receives them without logging in. Inbound
+     * attachments (on the customer's own messages) are not sent back: the
+     * customer already has them.
      *
-     * @return list<\Illuminate\Mail\Mailables\Attachment>
+     * The reply is named by id rather than taken as "the latest staff reply":
+     * this mail is queued, and by the time it is built a second reply may
+     * exist, whose files would otherwise ride the first one's email.
+     *
+     * @return list<Attachment>
      */
     public function attachments(): array
     {
-        $attachment = $this->isStaffReply
-            ? $this->ticket->replies->filter(fn ($reply) => $reply->admin !== null)->last()?->attachment
-            : null;
+        if (! $this->isStaffReply || $this->replyId === null) {
+            return [];
+        }
 
-        // One path from the ticket page, a comma-separated list from a reply
-        // that arrived by email (TicketMailImportService::storeAttachments()).
-        $paths = array_filter(
-            array_map('trim', explode(',', (string) $attachment)),
-            fn (string $path) => $path !== '' && Storage::disk('local')->exists($path)
-        );
+        $reply = $this->ticket->replies()->find($this->replyId);
 
-        return array_values(array_map(
-            fn (string $path) => Attachment::fromStorageDisk('local', $path),
-            $paths
-        ));
+        return collect($reply?->attachmentPaths() ?? [])
+            ->filter(fn (string $path) => Storage::disk('local')->exists($path))
+            ->map(fn (string $path) => Attachment::fromStorageDisk('local', $path))
+            ->values()
+            ->all();
     }
 }

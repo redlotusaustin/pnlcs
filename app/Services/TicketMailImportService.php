@@ -342,7 +342,8 @@ class TicketMailImportService
         }
 
         // isStaffReply: the customer is emailed, the department's staff are not.
-        event(new TicketReplied($ticket->fresh(), $reply['text'], true));
+        // The reply's id, so the files that came with it ride that email.
+        event(new TicketReplied($ticket->fresh(), $reply['text'], true, $posted->id));
         $this->log($department, $mail, "staff_reply_added:{$ticket->tid}:a{$admin->id}");
 
         return 'replied';
