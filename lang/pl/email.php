@@ -321,6 +321,12 @@ return [
         'client_success' => 'Twoje zgłoszenie do pomocy technicznej zostało pomyślnie otwarte.',
         'ticket_id' => 'Identyfikator zgłoszenia',
     ],
+    'staff_reply_held' => [
+        'subject' => 'Twoja odpowiedź nie została wysłana do klienta: :title',
+        'body' => 'Twoja odpowiedź wysłana e-mailem do zgłoszenia #:tid (:title) nie została wysłana do klienta. Zamiast tego zapisano ją w zgłoszeniu jako notatkę wewnętrzną.',
+        'reason' => 'Dzieje się tak, gdy system nie potrafi ustalić, gdzie kończy się odpowiedź: usunięto cytowane powiadomienie, odpowiedź wpisano między cytowanymi wierszami albo odpowiedź była pusta.',
+        'next' => 'Aby odpowiedzieć klientowi, odpowiedz ponownie na pierwotne powiadomienie i wpisz tekst nad cytatem albo odpowiedz ze strony zgłoszenia.',
+    ],
     'ticket_reply' => [
         'staff_reply_hint' => 'Odpowiedz na tę wiadomość, aby odpowiedzieć klientowi. Zacznij odpowiedź od :tag, aby zapisać ją jako notatkę wewnętrzną.',
         'new_reply' => 'Na Twoje zgłoszenie do pomocy technicznej została dodana nowa odpowiedź.',

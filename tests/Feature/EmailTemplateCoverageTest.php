@@ -79,6 +79,12 @@ it('binds every customer email an operator is offered to a template', function (
             continue;
         }
 
+        // Not a customer email: it tells a member of staff that the reply
+        // they emailed was kept as a note. Nothing an operator rewords.
+        if ($name === 'StaffReplyHeldMail') {
+            continue;
+        }
+
         if (! $service->forMailable('App\\Mail\\'.$name)) {
             $unbound[] = $name;
         }

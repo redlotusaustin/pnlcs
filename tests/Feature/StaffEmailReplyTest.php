@@ -3,6 +3,7 @@
 use App\Events\TicketOpened;
 use App\Events\TicketReplied;
 use App\Listeners\ApplyEmailTemplate;
+use App\Mail\StaffReplyHeldMail;
 use App\Mail\TicketOpenedMail;
 use App\Mail\TicketReplyMail;
 use App\Models\Admin;
@@ -19,6 +20,7 @@ use App\Models\TicketReply;
 use App\Services\Mail\StaffReplyBody;
 use App\Services\Mail\StaffReplyToken;
 use App\Services\TicketMailImportService;
+use App\Support\TicketMailReferences;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Event;
@@ -307,7 +309,9 @@ it('keeps a reply it cannot clean as an internal note instead of showing it to t
         ->and(TicketNote::where('ticket_id', $this->ticket->id)->sole()->message)->toBe($body)
         ->and(TicketReply::where('ticket_id', $this->ticket->id)->count())->toBe(0);
 
-    Mail::assertNothingQueued();
+    // The customer hears nothing; only the sender is told.
+    Mail::assertNotQueued(TicketReplyMail::class);
+    Mail::assertQueuedCount(1);
 });
 
 // ---------------------------------------------------------------------------
@@ -555,4 +559,102 @@ it('files a customer mail copied to somebody\'s own plus address as before', fun
 
     expect($outcome)->toBe('replied')
         ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->client_id)->toBe($this->ticket->client_id);
+});
+
+// ---------------------------------------------------------------------------
+// A reply held back as a note tells its sender
+// ---------------------------------------------------------------------------
+
+it('tells the member of staff, at their account address, that a held reply was not sent', function () {
+    $raw = serReplyMail($this->replyTo, $this->ticket, 'Restarted the queue, all good now.', [
+        'From' => 'Somebody Else <elsewhere@other.example.test>',
+    ]);
+
+    expect(serImport($raw))->toBe('replied')
+        ->and(TicketNote::where('ticket_id', $this->ticket->id)->count())->toBe(1)
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->count())->toBe(0)
+        ->and(TicketMailLog::latest('id')->first()->status)->toBe("staff_reply_held:{$this->ticket->tid}:a{$this->admin->id}");
+
+    Mail::assertQueued(StaffReplyHeldMail::class, fn (StaffReplyHeldMail $mail) => $mail->hasTo($this->admin->email)
+        && ! $mail->hasTo('elsewhere@other.example.test')
+        && $mail->tid === (string) $this->ticket->tid);
+    Mail::assertQueuedCount(1);
+});
+
+it('writes the notice so that an answer to it is not threaded onto the ticket', function () {
+    $mail = new StaffReplyHeldMail($this->ticket->id, (string) $this->ticket->tid, $this->ticket->title);
+    $html = $mail->render();
+
+    expect($mail->envelope()->subject)->toContain($this->ticket->title)
+        ->not->toContain((string) $this->ticket->tid)
+        ->and($html)->toContain('#'.$this->ticket->tid)
+        ->toContain(route('admin.tickets.show', $this->ticket->id))
+        ->not->toMatch(StaffReplyToken::TOKEN_PATTERN);
+});
+
+it('writes the notice in the language of the member of staff', function () {
+    $mail = new StaffReplyHeldMail($this->ticket->id, (string) $this->ticket->tid, 'Titel', 'de');
+
+    expect($mail->locale)->toBe('de')
+        ->and(trans('email.staff_reply_held.subject', ['title' => 'Titel'], 'de'))->toStartWith('Ihre Antwort');
+});
+
+it('does not send the notice when staff has no usable address', function () {
+    $this->admin->forceFill(['email' => 'not-an-address'])->saveQuietly();
+
+    expect(serImport(serReplyMail($this->replyTo, $this->ticket, 'No cut anywhere.')))->toBe('replied')
+        ->and(TicketNote::where('ticket_id', $this->ticket->id)->count())->toBe(1);
+
+    Mail::assertNothingQueued();
+});
+
+// ---------------------------------------------------------------------------
+// Ticket mail carries our Message-ID (the listener read the wrong key)
+// ---------------------------------------------------------------------------
+
+it('stamps ticket mail with its own Message-ID and loop header, one id per recipient', function () {
+    Mail::swap(new MailManager(app()));
+
+    $sent = [];
+    Event::listen(MessageSent::class, function (MessageSent $event) use (&$sent) {
+        $sent[] = $event->message;
+    });
+
+    Mail::to('customer@example.test')->send(new TicketOpenedMail($this->ticket));
+    Mail::to($this->admin->email)->send(new TicketOpenedMail($this->ticket, true, staffReplyTo: $this->replyTo));
+
+    $ids = array_map(fn ($message) => $message->getHeaders()->get('Message-ID')->getBodyAsString(), $sent);
+    $host = preg_quote(parse_url((string) config('app.url'), PHP_URL_HOST), '/');
+
+    expect($ids)->toHaveCount(2)
+        ->and($ids[0])->toMatch("/^<ticket-{$this->ticket->tid}-r0\\.[0-9a-f]{8}@{$host}>$/")
+        ->and($ids[1])->not->toBe($ids[0])
+        ->and(TicketMailReferences::isOwnMessageId($ids[0]))->toBeTrue()
+        ->and(TicketMailReferences::ticketIdFrom($ids[1]))->toBe((string) $this->ticket->tid)
+        ->and($sent[0]->getHeaders()->get(TicketMailReferences::OWN_MAIL_HEADER)->getBodyAsString())->toBe('1');
+});
+
+it('threads a staff reply by our Message-ID and skips our own mail coming back', function () {
+    $ours = TicketMailReferences::messageIdFor($this->ticket, 0, $this->admin->email);
+
+    $reply = serReplyMail($this->replyTo, $this->ticket, serQuoted('Fixed.'), ['Subject' => 'Re: no number here', 'In-Reply-To' => $ours]);
+    $loop = serReplyMail('support@pnlcs-test.com', $this->ticket, 'notification body', ['Message-ID' => $ours]);
+
+    expect(serImport($reply))->toBe('replied')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->admin)->toBe($this->admin->username)
+        ->and(serImport($loop))->toBe('skipped');
+});
+
+it('leaves other mail without a ticket Message-ID', function () {
+    Mail::swap(new MailManager(app()));
+
+    $sent = [];
+    Event::listen(MessageSent::class, function (MessageSent $event) use (&$sent) {
+        $sent[] = $event->message;
+    });
+
+    Mail::to($this->admin->email)->send(new StaffReplyHeldMail($this->ticket->id, (string) $this->ticket->tid, $this->ticket->title));
+
+    expect($sent[0]->getHeaders()->has(TicketMailReferences::OWN_MAIL_HEADER))->toBeFalse()
+        ->and($sent[0]->getHeaders()->get('Message-ID')?->getBodyAsString() ?? '')->not->toContain('ticket-');
 });

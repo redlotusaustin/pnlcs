@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Contracts\MailboxClientInterface;
 use App\Events\TicketOpened;
 use App\Events\TicketReplied;
+use App\Mail\StaffReplyHeldMail;
+use App\Models\Admin;
 use App\Models\Client;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -17,6 +19,7 @@ use App\Services\Mail\StaffReplyBody;
 use App\Services\Mail\StaffReplyToken;
 use App\Support\TicketMailReferences;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -276,7 +279,12 @@ class TicketMailImportService
                 'message' => ($reply['text'] !== '' ? $reply['text'] : $body)
                     .($files > 0 ? "\n\n[{$files} attachment(s) on this email were not kept.]" : ''),
             ]);
-            $this->log($department, $mail, "staff_note_added:{$ticket->tid}:a{$admin->id}");
+
+            // A note that was not asked for is a reply that did not go out.
+            if (! $reply['note']) {
+                $this->tellStaffReplyWasHeld($admin, $ticket);
+            }
+            $this->log($department, $mail, ($reply['note'] ? 'staff_note_added' : 'staff_reply_held').":{$ticket->tid}:a{$admin->id}");
 
             return 'replied';
         }
@@ -296,6 +304,29 @@ class TicketMailImportService
         $this->log($department, $mail, "staff_reply_added:{$ticket->tid}:a{$admin->id}");
 
         return 'replied';
+    }
+
+    /**
+     * Tell the member of staff that their emailed reply was kept as a note
+     * and reached no customer. Goes to the address on their staff account,
+     * never to the From: of the email - the token says who they are, the
+     * envelope does not. A failure to queue it must not lose the note.
+     */
+    private function tellStaffReplyWasHeld(Admin $admin, Ticket $ticket): void
+    {
+        if (! filter_var((string) $admin->email, FILTER_VALIDATE_EMAIL)) {
+            Log::warning('Held staff reply: no usable address to tell the sender.', ['admin' => $admin->id, 'ticket' => $ticket->tid]);
+
+            return;
+        }
+
+        try {
+            Mail::to($admin->email)->queue(new StaffReplyHeldMail(
+                (int) $ticket->id, (string) $ticket->tid, (string) $ticket->title, $admin->language ?: null,
+            ));
+        } catch (\Throwable $e) {
+            Log::error('Held staff reply: the notice could not be queued.', ['admin' => $admin->id, 'ticket' => $ticket->tid, 'error' => $e->getMessage()]);
+        }
     }
 
     /**

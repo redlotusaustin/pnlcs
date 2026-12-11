@@ -13,12 +13,18 @@ use App\Models\Ticket;
  */
 class TicketMailReferences
 {
-    /** The id the given ticket's email number $replySequence gets (0 = the opening mail). */
-    public static function messageIdFor(Ticket $ticket, int $replySequence): string
+    /**
+     * The id the given ticket's email number $replySequence gets (0 = the
+     * opening mail). With a recipient the id ends in a short tag of that
+     * address (<ticket-551234-r2.1a2b3c4d@host>): the copies of one event are
+     * different messages and each needs an id of its own.
+     */
+    public static function messageIdFor(Ticket $ticket, int $replySequence, string $recipient = ''): string
     {
         $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost';
+        $tag = $recipient !== '' ? '.'.substr(sha1(strtolower(trim($recipient))), 0, 8) : '';
 
-        return sprintf('<ticket-%s-r%d@%s>', (string) $ticket->tid, $replySequence, $host);
+        return sprintf('<ticket-%s-r%d%s@%s>', (string) $ticket->tid, $replySequence, $tag, $host);
     }
 
     /** The header we stamp on outgoing ticket mail, as a second loop signal. */
@@ -43,7 +49,7 @@ class TicketMailReferences
         $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost';
 
         return (bool) preg_match(
-            '/^ticket-(?<!\d)\d{6}(?!\d)-r\d+@'.preg_quote($host, '/').'$/i',
+            '/^ticket-(?<!\d)\d{6}(?!\d)-r\d+(?:\.[0-9a-f]{8})?@'.preg_quote($host, '/').'$/i',
             trim($messageId, " \t<>")
         );
     }
@@ -56,7 +62,7 @@ class TicketMailReferences
     public static function ticketIdFrom(?string ...$headerValues): ?string
     {
         foreach ($headerValues as $value) {
-            if ($value !== null && preg_match('/ticket-(?<!\d)(\d{6})(?!\d)-r\d+@/', $value, $m)) {
+            if ($value !== null && preg_match('/ticket-(?<!\d)(\d{6})(?!\d)-r\d+(?:\.[0-9a-f]{8})?@/', $value, $m)) {
                 return $m[1];
             }
         }

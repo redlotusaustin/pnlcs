@@ -320,6 +320,12 @@ return [
         'client_success' => 'Destek talebiniz başarıyla oluşturuldu.',
         'ticket_id' => 'Destek Talebi No',
     ],
+    'staff_reply_held' => [
+        'subject' => 'Yanıtınız müşteriye gönderilmedi: :title',
+        'body' => '#:tid numaralı destek talebine (:title) e-postayla verdiğiniz yanıt müşteriye gönderilmedi. Bunun yerine talebe dahili not olarak kaydedildi.',
+        'reason' => 'Sistem yanıtınızın nerede bittiğini belirleyemediğinde böyle olur: alıntılanan bildirim silinmiş, yanıt alıntılanan satırların arasına yazılmış ya da yanıt boş olabilir.',
+        'next' => 'Müşteriyi yanıtlamak için ilk bildirimi yeniden yanıtlayın ve metni alıntının üstüne yazın ya da talep sayfasından yanıtlayın.',
+    ],
     'ticket_reply' => [
         'staff_reply_hint' => 'Müşteriyi yanıtlamak için bu e-postayı yanıtlayın. Yanıtınızın dahili not olarak kaydedilmesi için yanıta :tag ile başlayın.',
         'new_reply' => 'Destek talebinize yeni bir yanıt geldi.',

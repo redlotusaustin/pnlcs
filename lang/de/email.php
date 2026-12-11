@@ -320,6 +320,12 @@ return [
         'client_success' => 'Ihr Support-Ticket wurde erfolgreich eröffnet.',
         'ticket_id' => 'Ticket-ID',
     ],
+    'staff_reply_held' => [
+        'subject' => 'Ihre Antwort wurde nicht an den Kunden gesendet: :title',
+        'body' => 'Ihre per E-Mail gesendete Antwort auf Ticket #:tid (:title) wurde nicht an den Kunden gesendet. Sie wurde stattdessen als interne Notiz am Ticket gespeichert.',
+        'reason' => 'Das geschieht, wenn das System nicht erkennen kann, wo Ihre Antwort endet: Die zitierte Benachrichtigung wurde gelöscht, die Antwort steht zwischen den zitierten Zeilen oder die Antwort war leer.',
+        'next' => 'Um dem Kunden zu antworten, antworten Sie erneut auf die ursprüngliche Benachrichtigung und schreiben Sie oberhalb des zitierten Textes, oder antworten Sie auf der Ticketseite.',
+    ],
     'ticket_reply' => [
         'staff_reply_hint' => 'Antworten Sie auf diese E-Mail, um dem Kunden zu antworten. Beginnen Sie Ihre Antwort mit :tag, wenn sie stattdessen als interne Notiz gespeichert werden soll.',
         'new_reply' => 'Zu Ihrem Support-Ticket ist eine neue Antwort eingegangen.',

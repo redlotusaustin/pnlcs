@@ -321,6 +321,12 @@ return [
         'client_success' => 'Your support ticket has been opened successfully.',
         'ticket_id' => 'Ticket ID',
     ],
+    'staff_reply_held' => [
+        'subject' => 'Your reply was not sent to the customer: :title',
+        'body' => 'Your emailed reply on ticket #:tid (:title) was not sent to the customer. It was saved on the ticket as an internal note instead.',
+        'reason' => 'This happens when the system cannot tell where your reply ends: the quoted notification was deleted, the answer was written between the quoted lines, or the reply was empty.',
+        'next' => 'To answer the customer, reply to the original notification again and write above the quoted text, or answer from the ticket page.',
+    ],
     'ticket_reply' => [
         'staff_reply_hint' => 'Reply to this email to answer the customer. Start your reply with :tag to keep it as an internal note instead.',
         'new_reply' => 'A new reply has been posted to your support ticket.',

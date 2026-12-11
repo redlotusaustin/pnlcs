@@ -113,8 +113,9 @@ How it works:
   quoted text was deleted altogether, when the answer is written between the
   quoted lines, when the reply is empty, when a quoted mail header is left
   above the marker (some mail clients in languages other than English), or
-  when the text contains a signed reply address. **The sender is not told.**
-  If a reply did not go out, look at the ticket's notes first.
+  when the text contains a signed reply address. **The sender is emailed** at
+  the address on their staff account, saying the reply was not sent and how
+  to send it. The mail log records it as `staff_reply_held`.
 
 What to know before switching it on:
 
@@ -134,8 +135,10 @@ What to know before switching it on:
   sent while the feature is off) is rejected. The sender gets no bounce. It is
   recorded in the ticket mail log (the `ticket_mail_logs` table)
   with the status `rejected_staff_token:<ticket number>`. It never opens a new
-  ticket. Accepted ones are recorded as `staff_reply_added` or
-  `staff_note_added`, with the ticket number and the staff id.
+  ticket. Accepted ones are recorded as `staff_reply_added`,
+  `staff_note_added` (asked for with `#note`) or `staff_reply_held` (kept as a
+  note because it could not be published safely), with the ticket number and
+  the staff id.
 - Staff copies are sent to that member of staff alone: the copy-to addresses
   and the customer's contacts are not copied on them. The shared company
   address still receives its notification, without a signed address.
