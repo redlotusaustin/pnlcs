@@ -21,13 +21,12 @@ class TicketController extends Controller
     public function index(Request $request)
     {
         $query = Ticket::with('department', 'client');
-        // The list opens on tickets still in play: the statuses configured as
-        // open in ticket_statuses (show_active) via stillOpen(). ?status=all
-        // lifts the filter; any other value matches one status exactly.
-        $status = $request->query('status');
-        if (! $status) {
+        // The list opens on tickets still in play: the statuses configured
+        // as open in ticket_statuses (show_active) via stillOpen().
+        // ?status=all lifts the filter; any other value matches one status.
+        if (! $request->filled('status')) {
             $query->stillOpen();
-        } elseif ($status !== 'all') {
+        } elseif ($request->status !== 'all') {
             $query->where('status', $request->status);
         }
         if ($request->filled('department_id')) {

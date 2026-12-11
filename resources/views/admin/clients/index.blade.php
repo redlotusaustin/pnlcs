@@ -40,7 +40,32 @@
                     placeholder="{{ __('common.placeholder.search_clients') }}"
                     class="form-control">
             </div>
-                        <div class="form-group" style="margin:0;">
+            <div class="form-group" style="margin:0;">
+                <label class="form-label">{{ __('admin.clients.status_label') }}</label>
+                @php
+                    // Match the controller: active by default, every status
+                    // while searching, and whatever status was asked for.
+                    $statusSelected = request()->filled("status")
+                        ? request("status")
+                        : (request()->filled("search") ? "all" : "active");
+                @endphp
+                <select name="status" class="form-control" style="width:auto;">
+                    <option value="all" {{ $statusSelected == "all" ? "selected" : "" }}>{{ __('common.misc.all_statuses') }}</option>
+                    <option value="active" {{ $statusSelected == "active" ? "selected" : "" }}>{{ __('admin.clients.active') }}</option>
+                    <option value="inactive" {{ $statusSelected == "inactive" ? "selected" : "" }}>{{ __('admin.clients.inactive') }}</option>
+                    <option value="closed" {{ $statusSelected == "closed" ? "selected" : "" }}>{{ __('admin.clients.closed') }}</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label class="form-label">{{ __('admin.clients.group_label') }}</label>
+                <select name="group_id" class="form-control" style="width:auto;">
+                    <option value="">{{ __('common.misc.all_groups') }}</option>
+                    @foreach($groups as $group)
+                    <option value="{{ $group->id }}" {{ request("group_id") == $group->id ? "selected" : "" }}>{{ $group->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="form-group" style="margin:0;">
                 <button type="submit" class="btn btn-default">{{ __('common.actions.filter') }}</button>
                 @if(request()->hasAny(["search","status","group_id"]))
                 <a href="{{ route("admin.clients.index") }}" class="btn btn-default" style="margin-left:4px;">{{ __('common.actions.reset') }}</a>
