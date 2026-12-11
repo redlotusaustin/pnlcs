@@ -4099,6 +4099,8 @@ return [
     'tickets.bulk_close' => 'Seçilenleri kapat',
     'tickets.bulk_close_confirm' => ':count bilet kapatılsın mı? Müşterilere e-posta gönderilmez.',
     'tickets.bulk_closed' => ':count bilet kapatıldı.',
+    'tickets.bulk_close_confirm' => ':count destek talebi kapatılsın mı? Müşterilere e-posta gönderilmez.',
+    'tickets.bulk_closed' => ':count destek talebi kapatıldı.',
     'tickets.bulk_delete' => 'Seçilenleri sil',
     'tickets.bulk_delete_confirm' => ':count destek talebi yanıtları, notları ve ekleriyle birlikte silinsin mi? Bu işlem geri alınamaz.',
     'tickets.bulk_deleted' => ':count destek talebi silindi.',

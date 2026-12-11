@@ -436,12 +436,12 @@ class TicketController extends Controller
     /**
      * Close the tickets ticked on the list. The same service path the options
      * panel uses, so TicketClosed (and its hook) fires per ticket;
-     * already-closed tickets are skipped — no double event, no duplicate log.
+     * already-closed tickets are skipped - no double event, no duplicate log.
      * Closing never emails the customer: TicketClosed has no listener in
      * EventServiceProvider, only the addon-hook bridge, and nothing in
      * modules/ registers those hooks.
      */
-    public function bulkClose(Request $request)
+    public function bulkClose(Request $request): \Illuminate\Http\RedirectResponse
     {
         $validated = $request->validate([
             'ticket_ids' => 'required|array|min:1|max:500',
@@ -460,5 +460,4 @@ class TicketController extends Controller
 
         return back()->with('success', __('admin.tickets.bulk_closed', ['count' => $closed]));
     }
-
 }

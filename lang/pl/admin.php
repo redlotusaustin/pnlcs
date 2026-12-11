@@ -4099,6 +4099,7 @@ return [
     'tickets.bulk_close' => 'Zamknij zaznaczone',
     'tickets.bulk_close_confirm' => 'Zamknąć :count zgłoszeń? Klienci nie otrzymają e-maila.',
     'tickets.bulk_closed' => 'Zamknięto :count zgłoszeń.',
+    'tickets.bulk_closed' => 'Zamknięto zgłoszenia: :count.',
     'tickets.bulk_delete' => 'Usuń zaznaczone',
     'tickets.bulk_delete_confirm' => 'Usunąć :count zgłoszeń wraz z odpowiedziami, notatkami i załącznikami? Tej operacji nie można cofnąć.',
     'tickets.bulk_deleted' => 'Usunięto zgłoszenia: :count.',

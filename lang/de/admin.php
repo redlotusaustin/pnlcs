@@ -4095,6 +4095,7 @@ return [
     'tickets.bulk_close' => 'Ausgewählte schließen',
     'tickets.bulk_close_confirm' => ':count Tickets schließen? Es wird keine E-Mail an die Kunden gesendet.',
     'tickets.bulk_closed' => ':count Tickets geschlossen.',
+    'tickets.bulk_close' => 'Auswahl schließen',
     'tickets.bulk_delete' => 'Auswahl löschen',
     'tickets.bulk_delete_confirm' => ':count Tickets mit Antworten, Notizen und Anhängen löschen? Das kann nicht rückgängig gemacht werden.',
     'tickets.bulk_deleted' => ':count Tickets gelöscht.',
