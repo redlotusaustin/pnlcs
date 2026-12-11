@@ -247,7 +247,7 @@ class SendNotificationListener
                 // against the address that was just told.
                 foreach ($this->departmentStaffRecipients($event->ticket, $adminEmail) as $staff) {
                     Mail::to($staff->email)->queue(new TicketReplyMail(
-                        $event->ticket, $event->replyMessage, false, app(StaffReplyToken::class)->issue($staff, $event->ticket),
+                        $event->ticket, $event->replyMessage, false, staffReplyTo: app(StaffReplyToken::class)->issue($staff, $event->ticket),
                     ));
                 }
             }
