@@ -1,0 +1,138 @@
+<?php
+
+use App\Services\Mail\StaffReplyBody;
+
+/*
+ * What a staff member's emailed reply is cut down to before a customer sees
+ * it - and when it is held back as an internal note instead.
+ */
+
+function cleanReply(string $body): array
+{
+    return (new StaffReplyBody)->clean($body);
+}
+
+it('cuts a Gmail reply at the quoted marker and drops the "wrote:" line', function () {
+    $result = cleanReply(implode("\n", [
+        'Restarted the mail service, it is delivering again.',
+        '',
+        'On Thu, Dec 10, 2026 at 3:04 PM Support <support@pnlcs-test.com> wrote:',
+        '',
+        '> '.StaffReplyBody::MARKER,
+        '> Acme Hosting',
+        '> A new support ticket has been opened.',
+        '> Nothing leaves the server.',
+    ]));
+
+    expect($result)->toBe(['text' => 'Restarted the mail service, it is delivering again.', 'safe' => true, 'note' => false]);
+});
+
+it('drops a "wrote:" line a mail client wrapped over two lines', function () {
+    $result = cleanReply("Done.\n\nOn Thu, Dec 10, 2026 at 3:04 PM Support <\nsupport@pnlcs-test.com> wrote:\n> ".StaffReplyBody::MARKER."\n> quoted");
+
+    expect($result['text'])->toBe('Done.')->and($result['safe'])->toBeTrue();
+});
+
+it('cuts an Outlook reply at the original-message line', function () {
+    $result = cleanReply(implode("\r\n", [
+        'Please try again now.',
+        '',
+        '-----Original Message-----',
+        'From: Support <support@pnlcs-test.com>',
+        'Sent: Thursday, December 10, 2026 3:04 PM',
+        'Subject: [Ticket #551234] Mail delivery is failing',
+        '',
+        StaffReplyBody::MARKER,
+        'Nothing leaves the server.',
+    ]));
+
+    expect($result)->toBe(['text' => 'Please try again now.', 'safe' => true, 'note' => false]);
+});
+
+it('cuts an Outlook reply that quotes with a header block only', function () {
+    $result = cleanReply(implode("\n", [
+        'Please try again now.',
+        '',
+        '________________________________',
+        'From: Support <support@pnlcs-test.com>',
+        'Sent: Thursday, December 10, 2026 3:04 PM',
+        'To: Jane Agent',
+        'Subject: [Ticket #551234] Mail delivery is failing',
+        '',
+        StaffReplyBody::MARKER,
+        'Nothing leaves the server.',
+    ]));
+
+    expect($result['text'])->toBe('Please try again now.')->and($result['safe'])->toBeTrue();
+});
+
+it('cuts at a quote run when the mail client dropped the marker', function () {
+    $result = cleanReply("Fixed.\n\n> A new support ticket has been opened.\n> Nothing leaves the server.");
+
+    expect($result)->toBe(['text' => 'Fixed.', 'safe' => true, 'note' => false]);
+});
+
+it('removes a signature under the reply', function () {
+    $result = cleanReply("Fixed.\n-- \nJane Agent\nAcme Hosting\n\n> ".StaffReplyBody::MARKER);
+
+    expect($result['text'])->toBe('Fixed.')->and($result['safe'])->toBeTrue();
+});
+
+it('holds back a reply that is only a signature', function () {
+    $result = cleanReply("-- \nJane Agent\nAcme Hosting\n\n> ".StaffReplyBody::MARKER."\n> quoted");
+
+    expect($result['text'])->toBe('')->and($result['safe'])->toBeFalse();
+});
+
+it('holds back a reply that is empty above the marker', function () {
+    $result = cleanReply("\n\nOn 10 Dec 2026, Support wrote:\n> ".StaffReplyBody::MARKER."\n> quoted");
+
+    expect($result['text'])->toBe('')->and($result['safe'])->toBeFalse();
+});
+
+it('holds back a body with no marker and nothing it can recognise as a trail', function () {
+    $body = "Fixed.\n\nAcme Hosting\nA new support ticket has been opened.\nNothing leaves the server.";
+    $result = cleanReply($body);
+
+    expect($result['safe'])->toBeFalse()->and($result['text'])->toBe($body);
+});
+
+it('holds back a reply that still carries a signed reply address', function () {
+    $result = cleanReply("Answer it at support+a3.551234.0123456789abcdef@pnlcs-test.com\n\n> ".StaffReplyBody::MARKER);
+
+    expect($result['safe'])->toBeFalse();
+});
+
+it('reports a reply that starts with #note, without the tag', function () {
+    $result = cleanReply("#NOTE\nCustomer phoned, waiting on the registrar.\n\n> ".StaffReplyBody::MARKER."\n> quoted");
+
+    expect($result)->toBe(['text' => 'Customer phoned, waiting on the registrar.', 'safe' => true, 'note' => true]);
+});
+
+it('does not take #note further down, or as part of a word, for the tag', function () {
+    expect(cleanReply("See below.\n#note this is not one\n\n> quoted")['note'])->toBeFalse()
+        ->and(cleanReply("#notebook is on its way\n\n> quoted")['note'])->toBeFalse();
+});
+
+it('cuts at the first marker when the reply itself quotes the marker text', function () {
+    // The cut errs towards publishing less: a member of staff who types the
+    // marker ends their own reply there. Nothing below it is ever shown.
+    $result = cleanReply(implode("\n", [
+        'The line to look for is:',
+        '',
+        '    '.StaffReplyBody::MARKER,
+        '',
+        'internal detail that must not go out',
+        '',
+        '> '.StaffReplyBody::MARKER,
+        '> quoted',
+    ]));
+
+    expect($result['text'])->not->toContain('internal detail')->and($result['text'])->not->toContain('quoted');
+});
+
+it('keeps a closing line that ends in a colon but is no "wrote:" line', function () {
+    $result = cleanReply("Thanks for waiting.\n\nPlease send us the following:\n\n> ".StaffReplyBody::MARKER);
+
+    expect($result['text'])->toBe("Thanks for waiting.\n\nPlease send us the following:");
+});
