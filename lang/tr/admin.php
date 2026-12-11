@@ -3123,6 +3123,8 @@ return [
     'settings.email_from_name' => 'E-posta Gönderen Adı',
     'settings.mail_copy_to' => 'Her e-postanın bir kopyasını şuraya gönder',
     'settings.mail_copy_to_hint' => 'PNLCS\'in gönderdiği her e-postanın gizli kopyası bu adrese gider; müşterilerin ne aldığının kaydı sizde kalır. Birden çok adres virgülle ayrılır. Şifre, giriş bağlantısı ya da doğrulama kodu taşıyan e-postalar hiçbir zaman kopyalanmaz.',
+    'settings.ticket_staff_email_reply' => 'Personel, bildirim e-postasını yanıtlayarak destek taleplerini yanıtlayabilsin',
+    'settings.ticket_staff_email_reply_hint' => 'Personele gönderilen her destek talebi bildirimi, o kişi ve o talep için imzalanmış bir yanıt adresi taşır; bu adrese gönderilen yanıt müşteriye o personelin adıyla iletilir. Departmanın e-posta adresi tanımlı olmalı, posta kutusu artı işaretli adresleri kabul etmeli ve e-postaları içe aktarmalıdır. Bildirimin iletildiği herkes, talep kapatılana kadar o talebi yanıtlayabilir. :tag ile başlayan yanıt dahili not olarak saklanır.',
     'settings.enable_email_sending' => 'E-posta Göndermeyi Etkinleştir',
     'settings.enable_order_form' => 'Çevrimiçi Sipariş Formunu Etkinleştir',
     'settings.enable_outgoing_emails' => 'Giden e-postaları etkinleştir',

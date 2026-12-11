@@ -91,6 +91,9 @@ class SettingController extends Controller
         'Country', 'DateFormat', 'DefaultLanguage', 'DefaultPaymentMethod', 'Domain', 'CompanyWebsite',
         'DefaultNameserver1', 'DefaultNameserver2', 'DefaultNameserver3', 'DefaultNameserver4', 'DefaultNameserver5',
         'Email', 'EmailFromName', 'MailCopyTo',
+        // Staff answer a ticket by replying to its notification email
+        // (App\Services\Mail\StaffReplyToken); off by default.
+        \App\Services\Mail\StaffReplyToken::SETTING,
         'InvoiceNumberFormat', 'InvoiceNumberYearlyReset', 'InvoiceDueDays', 'InvoiceDueEndOfMonth', 'InvoiceDaysBeforeDue', 'ConsolidatedBillingDay', 'ConsolidatedBillingMonths', 'RenewalNoticeDay', 'InvoiceRenewalsSeparately', 'InvoiceGenerateAsDraft', 'InvoiceLinePeriodDisplay',
         // The invoice document template: the built-in view or an uploaded one.
         // The tax page's two switches (#305).
@@ -176,6 +179,7 @@ class SettingController extends Controller
             'Email' => 'sometimes|nullable|email|max:255',
             'SystemEmailAddress' => 'sometimes|nullable|email|max:255',
             'MailCopyTo' => ['sometimes', 'nullable', 'string', 'max:255', new \App\Rules\EmailList],
+            \App\Services\Mail\StaffReplyToken::SETTING => 'sometimes|in:0,1',
             'AbuseEmail' => 'sometimes|nullable|email|max:255',
             'DpoEmail' => 'sometimes|nullable|email|max:255',
             'Timezone' => 'sometimes|nullable|timezone:all',

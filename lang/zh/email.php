@@ -321,7 +321,7 @@ return [
         'ticket_id' => '工单编号',
     ],
     'ticket_reply' => [
-        'staff_reply_hint' => '回复此邮件即可答复客户。如需改为保存为内部备注，请以 #note 作为回复的开头。',
+        'staff_reply_hint' => '回复此邮件即可答复客户。如需改为保存为内部备注，请以 :tag 作为回复的开头。',
         'new_reply' => '您的工单收到了一条新回复。',
         'reply_from' => '回复人',
         'ticket_id' => '工单编号',

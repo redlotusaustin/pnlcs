@@ -3197,6 +3197,8 @@ return [
     'settings.email_from_name' => 'Email From Name',
     'settings.mail_copy_to' => 'Send a copy of every email to',
     'settings.mail_copy_to_hint' => 'Each email PNLCS sends is blind-copied to this address, so you keep a record of what customers receive. Several addresses are separated by commas. Emails that carry a password, a sign-in link or a verification code are never copied.',
+    'settings.ticket_staff_email_reply' => 'Let staff answer tickets by replying to the notification email',
+    'settings.ticket_staff_email_reply_hint' => 'Each ticket notification sent to a member of staff then carries a reply address signed for that person and that ticket, and their reply to it is published to the customer in their name. Needs a department email address whose mailbox accepts plus addressing (support+anything@...) and imports mail. Anyone a notification is forwarded to can reply to that ticket until it is closed. A reply that starts with :tag is kept as an internal note.',
     'settings.enable_email_sending' => 'Enable Email Sending',
     'settings.enable_order_form' => 'Enable Online Order Form',
     'settings.enable_outgoing_emails' => 'Enable outgoing emails',

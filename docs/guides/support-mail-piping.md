@@ -72,3 +72,59 @@ behind them, so they are also where spam collects.
 To keep spam out in the first place, switch on reCAPTCHA for the contact form
 and the ticket form (**Setup → General Settings → reCAPTCHA**) and fill in the
 **Ticket Spam Filter**.
+
+## Staff answering by email
+
+Staff who are told about a department's tickets (**Setup → Staff Management**,
+the departments and the ticket alert on each member of staff) can answer a
+ticket by replying to that notification, without opening the panel. Switch it
+on under **Setup → General Settings → Mail → Let staff answer tickets by
+replying to the notification email**. It is off by default.
+
+What it needs:
+
+- The ticket's department has an **email address**, and that mailbox is
+  imported (above).
+- The mailbox accepts **plus addressing** and keeps the full address in a
+  header. Google Workspace does. A self-hosted Postfix needs
+  `recipient_delimiter = +`. Without it, replies never arrive.
+
+How it works:
+
+- Each staff copy of a ticket email has its own `Reply-To`:
+  `support+a<staff id>.<ticket number>.<signature>@example.com`. The signature
+  is made from the application key and is valid for that one member of staff
+  on that one ticket.
+- A reply that arrives at a valid address is posted as that member of staff:
+  the ticket becomes **Answered** and the customer is emailed, exactly as if
+  it had been typed on the ticket page. Attachments follow the same limits as
+  any imported mail.
+- Only the text above `--- Reply above this line ---` is published. The quoted
+  notification and anything under it are removed.
+- A reply whose first line is `#note` is saved as an **internal note** instead.
+  Nobody is emailed.
+- If the importer cannot tell where the reply ends (the mail client removed
+  the marker and quoted nothing recognisable), the text is saved as an internal
+  note rather than shown to the customer. Check the ticket's notes if a reply
+  did not go out.
+
+What to know before switching it on:
+
+- **The sender address is never trusted.** Only the signed address is. A mail
+  that merely claims to be from a member of staff is handled like any other
+  mail.
+- **Forwarding a staff notification hands over reply rights for that ticket**
+  to whoever receives it, until the ticket is closed. It gives no access to
+  the panel and to no other ticket.
+- **A closed ticket refuses emailed staff replies.** Reopen it in the panel
+  first.
+- A reply with an address that fails the check (altered, for another ticket,
+  from a disabled member of staff, or sent while the feature is off) is
+  rejected and recorded in the ticket mail log (the `ticket_mail_logs` table)
+  with the status `rejected_staff_token:<ticket number>`. It never opens a new
+  ticket. Accepted ones are recorded as `staff_reply_added` or
+  `staff_note_added`, with the ticket number and the staff id.
+- Staff copies are sent to that member of staff alone: the copy-to addresses
+  and the customer's contacts are not copied on them. The shared company
+  address still receives its notification, without a signed address.
+- Changing the application key invalidates every address already sent.

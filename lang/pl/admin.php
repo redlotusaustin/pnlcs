@@ -3197,6 +3197,8 @@ return [
     'settings.email_from_name' => 'Nazwa nadawcy e-mail',
     'settings.mail_copy_to' => 'Wysyłaj kopię każdej wiadomości na adres',
     'settings.mail_copy_to_hint' => 'Każda wiadomość wysyłana przez PNLCS trafia jako ukryta kopia na ten adres, dzięki czemu masz zapis tego, co otrzymują klienci. Kilka adresów oddziel przecinkami. Wiadomości zawierające hasło, link do logowania lub kod weryfikacyjny nigdy nie są kopiowane.',
+    'settings.ticket_staff_email_reply' => 'Pozwól pracownikom odpowiadać na zgłoszenia przez odpowiedź na e-mail z powiadomieniem',
+    'settings.ticket_staff_email_reply_hint' => 'Każde powiadomienie o zgłoszeniu wysłane do pracownika zawiera wtedy adres zwrotny podpisany dla tej osoby i tego zgłoszenia, a odpowiedź na nie jest publikowana klientowi w jej imieniu. Wymaga adresu e-mail działu, którego skrzynka przyjmuje adresy z plusem (support+cokolwiek@...) i importuje pocztę. Każdy, komu powiadomienie zostanie przekazane, może odpowiedzieć na to zgłoszenie, dopóki nie zostanie zamknięte. Odpowiedź zaczynająca się od :tag jest zapisywana jako notatka wewnętrzna.',
     'settings.enable_email_sending' => 'Włącz wysyłanie e-maili',
     'settings.enable_order_form' => 'Włącz formularz zamówień online',
     'settings.enable_outgoing_emails' => 'Włącz wychodzące e-maile',

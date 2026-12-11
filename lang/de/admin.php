@@ -3197,6 +3197,8 @@ return [
     'settings.email_from_name' => 'E-Mail-Absendername',
     'settings.mail_copy_to' => 'Kopie jeder E-Mail senden an',
     'settings.mail_copy_to_hint' => 'Jede E-Mail, die PNLCS versendet, geht als Blindkopie an diese Adresse, damit Sie nachvollziehen können, was Kunden erhalten. Mehrere Adressen werden durch Kommas getrennt. E-Mails mit einem Passwort, einem Anmeldelink oder einem Bestätigungscode werden nie kopiert.',
+    'settings.ticket_staff_email_reply' => 'Mitarbeiter können Tickets per Antwort auf die Benachrichtigungs-E-Mail beantworten',
+    'settings.ticket_staff_email_reply_hint' => 'Jede Ticket-Benachrichtigung an einen Mitarbeiter enthält dann eine Antwortadresse, die für diese Person und dieses Ticket signiert ist; die Antwort darauf wird dem Kunden in ihrem Namen angezeigt. Erfordert eine E-Mail-Adresse der Abteilung, deren Postfach Plus-Adressen (support+beliebig@...) annimmt und E-Mails importiert. Jeder, an den eine Benachrichtigung weitergeleitet wird, kann auf dieses Ticket antworten, bis es geschlossen ist. Eine Antwort, die mit :tag beginnt, wird als interne Notiz gespeichert.',
     'settings.enable_email_sending' => 'Aktivieren Sie den E-Mail-Versand',
     'settings.enable_order_form' => 'Aktivieren Sie das Online-Bestellformular',
     'settings.enable_outgoing_emails' => 'Ausgehende E-Mails aktivieren',

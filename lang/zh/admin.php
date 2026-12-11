@@ -3197,6 +3197,8 @@ return [
     'settings.email_from_name' => '发件人名称',
     'settings.mail_copy_to' => '将每封邮件的副本发送到',
     'settings.mail_copy_to_hint' => 'PNLCS 发出的每封邮件都会密送到此地址，便于您留存客户收到的内容。多个地址用逗号分隔。含有密码、登录链接或验证码的邮件永远不会被抄送。',
+    'settings.ticket_staff_email_reply' => '允许员工通过回复通知邮件来答复工单',
+    'settings.ticket_staff_email_reply_hint' => '启用后，发送给员工的每封工单通知都会带有一个为该员工和该工单签名的回复地址，回复到该地址的内容将以该员工的名义发布给客户。要求部门设有电子邮件地址，且其邮箱接受加号地址（support+任意内容@...）并已启用邮件导入。在工单关闭之前，任何收到转发通知的人都可以回复该工单。以 :tag 开头的回复会保存为内部备注。',
     'settings.enable_email_sending' => '启用邮件发送',
     'settings.enable_order_form' => '显示订购表单',
     'settings.enable_outgoing_emails' => '启用外发邮件',

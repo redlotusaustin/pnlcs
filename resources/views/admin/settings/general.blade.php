@@ -830,6 +830,18 @@
                 <div style="font-size:12px;color:#777;margin-top:4px;">{{ __('admin.settings.mail_copy_to_hint') }}</div>
             </div>
 
+            {{-- Staff answer a ticket by replying to its notification email
+                 (App\Services\Mail\StaffReplyToken). Off until switched on:
+                 it only works where the department's mailbox takes plus
+                 addressing, and it lets a forwarded notification be answered. --}}
+            <div class="form-group" style="margin-bottom:10px;">
+                <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="hidden" name="{{ \App\Services\Mail\StaffReplyToken::SETTING }}" value="0"><input type="checkbox" name="{{ \App\Services\Mail\StaffReplyToken::SETTING }}" value="1" {{ !empty($settings[\App\Services\Mail\StaffReplyToken::SETTING]) ? 'checked' : '' }}>
+                    {{ __('admin.settings.ticket_staff_email_reply') }}
+                </label>
+                <div style="font-size:12px;color:#777;margin-top:4px;">{{ __('admin.settings.ticket_staff_email_reply_hint', ['tag' => \App\Services\Mail\StaffReplyBody::NOTE_TAG]) }}</div>
+            </div>
+
             <div id="smtp-fields" style="display:{{ ($settings['MailType'] ?? '') === 'smtp' ? 'block' : 'none' }};">
                 <hr style="margin:10px 0;">
                 <div style="font-size:12px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">{{ __('admin.settings.smtp_configuration') }}</div>

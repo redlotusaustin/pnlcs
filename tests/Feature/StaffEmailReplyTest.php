@@ -410,3 +410,38 @@ it('does not mistake a plus address of the sender\'s own for a token', function 
     expect($outcome)->toBe('replied')
         ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->client_id)->toBe($this->ticket->client_id);
 });
+
+// ---------------------------------------------------------------------------
+// The switch on the settings screen
+// ---------------------------------------------------------------------------
+
+it('is off until an operator switches it on', function () {
+    Setting::where('setting', StaffReplyToken::SETTING)->delete();
+
+    expect(app(StaffReplyToken::class)->enabled())->toBeFalse()
+        ->and(app(StaffReplyToken::class)->issue($this->admin, $this->ticket))->toBeNull();
+});
+
+it('is switched on and off from the mail settings', function () {
+    Setting::where('setting', StaffReplyToken::SETTING)->delete();
+    $actor = serAdmin($this->department);
+
+    $this->actingAs($actor, 'admin')->get(route('admin.settings.general'))
+        ->assertOk()
+        ->assertSee(__('admin.settings.ticket_staff_email_reply'))
+        ->assertSee('name="'.StaffReplyToken::SETTING.'" value="1" >', escape: false);
+
+    $this->actingAs($actor, 'admin')->post(route('admin.settings.general.update'), [StaffReplyToken::SETTING => '1'])
+        ->assertSessionHasNoErrors();
+    expect(app(StaffReplyToken::class)->enabled())->toBeTrue();
+
+    $this->actingAs($actor, 'admin')->get(route('admin.settings.general'))
+        ->assertSee('name="'.StaffReplyToken::SETTING.'" value="1" checked>', escape: false);
+
+    $this->actingAs($actor, 'admin')->post(route('admin.settings.general.update'), [StaffReplyToken::SETTING => '0'])
+        ->assertSessionHasNoErrors();
+    expect(app(StaffReplyToken::class)->enabled())->toBeFalse();
+
+    $this->actingAs($actor, 'admin')->post(route('admin.settings.general.update'), [StaffReplyToken::SETTING => 'yes'])
+        ->assertSessionHasErrors(StaffReplyToken::SETTING);
+});

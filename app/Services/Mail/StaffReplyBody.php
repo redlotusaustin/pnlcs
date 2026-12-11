@@ -21,7 +21,7 @@ class StaffReplyBody
     public const MARKER = '--- Reply above this line ---';
 
     /** First line of a reply that is meant for colleagues only. */
-    private const NOTE_TAG = '#note';
+    public const NOTE_TAG = '#note';
 
     /** How far below an Outlook "From:" line its "Sent:" line may sit. */
     private const HEADER_BLOCK_REACH = 4;

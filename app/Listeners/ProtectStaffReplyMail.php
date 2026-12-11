@@ -39,7 +39,7 @@ class ProtectStaffReplyMail
     private function markWhereTheReplyEnds(MessageSending $event): void
     {
         $message = $event->message;
-        $hint = __('email.ticket_reply.staff_reply_hint');
+        $hint = __('email.ticket_reply.staff_reply_hint', ['tag' => StaffReplyBody::NOTE_TAG]);
 
         $html = $message->getHtmlBody();
         if (is_string($html) && $html !== '') {

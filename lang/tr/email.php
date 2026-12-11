@@ -321,7 +321,7 @@ return [
         'ticket_id' => 'Destek Talebi No',
     ],
     'ticket_reply' => [
-        'staff_reply_hint' => 'Müşteriyi yanıtlamak için bu e-postayı yanıtlayın. Yanıtınızın dahili not olarak kaydedilmesi için yanıta #note ile başlayın.',
+        'staff_reply_hint' => 'Müşteriyi yanıtlamak için bu e-postayı yanıtlayın. Yanıtınızın dahili not olarak kaydedilmesi için yanıta :tag ile başlayın.',
         'new_reply' => 'Destek talebinize yeni bir yanıt geldi.',
         'reply_from' => 'Yanıtlayan',
         'ticket_id' => 'Destek Talebi No',

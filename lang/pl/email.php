@@ -322,7 +322,7 @@ return [
         'ticket_id' => 'Identyfikator zgłoszenia',
     ],
     'ticket_reply' => [
-        'staff_reply_hint' => 'Odpowiedz na tę wiadomość, aby odpowiedzieć klientowi. Zacznij odpowiedź od #note, aby zapisać ją jako notatkę wewnętrzną.',
+        'staff_reply_hint' => 'Odpowiedz na tę wiadomość, aby odpowiedzieć klientowi. Zacznij odpowiedź od :tag, aby zapisać ją jako notatkę wewnętrzną.',
         'new_reply' => 'Na Twoje zgłoszenie do pomocy technicznej została dodana nowa odpowiedź.',
         'reply_from' => 'Odpowiedź od',
         'ticket_id' => 'Identyfikator zgłoszenia',
