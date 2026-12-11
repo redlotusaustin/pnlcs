@@ -263,7 +263,7 @@ class TicketMailImportService
             return 'rejected';
         }
 
-        $reply = $this->staffBody->clean($body, $admin->full_name);
+        $reply = $this->staffBody->clean($body, $this->signatureStarts($admin, $mail));
         $attachments = $this->filesOfReply($mail['attachments'] ?? [], $reply['text']);
 
         // Asked for with "#note", or a body whose quoted trail could not be
@@ -305,6 +305,25 @@ class TicketMailImportService
         $this->log($department, $mail, "staff_reply_added:{$ticket->tid}:a{$admin->id}");
 
         return 'replied';
+    }
+
+    /**
+     * The lines this member of staff's email signature may open with: their
+     * name on the account, the name the email was sent under, and the first
+     * line of the signature saved on the account. The From: name is used for
+     * this alone - it can shorten the sender's own reply and nothing else.
+     *
+     * @return list<string>
+     */
+    private function signatureStarts(Admin $admin, array $mail): array
+    {
+        $saved = strtok(ltrim(strip_tags((string) $admin->signature)), "\r\n");
+
+        return array_values(array_filter([
+            $admin->full_name,
+            (string) ($mail['from_name'] ?? ''),
+            $saved === false ? '' : $saved,
+        ], fn (string $start) => trim($start) !== ''));
     }
 
     /**

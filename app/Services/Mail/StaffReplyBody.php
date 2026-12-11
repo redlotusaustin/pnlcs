@@ -47,23 +47,26 @@ class StaffReplyBody
     public const IMAGE_PLACEHOLDER = '/^\s*\[(?:image|cid):[^\]]*\]\s*$/i';
 
     /**
-     * $signerName is the name on the replying staff account. Mail clients
-     * that put the signature above the quoted mail, without the "-- " line,
-     * leave nothing else to tell it from the answer; a line that is exactly
-     * that name is where it starts.
+     * $signatureStarts are the lines the sender's signature may open with:
+     * the name on the staff account, the name the email was sent under, the
+     * first line of the signature saved on the account. Mail clients that put
+     * the signature above the quoted mail, without the "-- " line, leave
+     * nothing else to tell it from the answer; a line that is exactly one of
+     * those is where it starts.
      *
+     * @param  list<string|null>|string|null  $signatureStarts
      * @return array{text: string, safe: bool, note: bool}
      *                                                     text: the reply with the trail removed;
      *                                                     safe: whether it may be shown to the customer;
      *                                                     note: whether the member of staff asked for an internal note.
      */
-    public function clean(string $bodyText, ?string $signerName = null): array
+    public function clean(string $bodyText, array|string|null $signatureStarts = null): array
     {
         $lines = preg_split('/\R/', $bodyText) ?: [];
 
         $cut = $this->firstCut($lines);
         $kept = $cut === null ? $lines : $this->dropAttribution(array_slice($lines, 0, $cut));
-        $kept = $this->dropSignature($kept, $signerName);
+        $kept = $this->dropSignature($kept, (array) $signatureStarts);
 
         $text = trim(implode("\n", $kept));
         $note = (bool) preg_match('/^#\s*notes?\b[:\s]*/i', $text, $tag);
@@ -83,24 +86,29 @@ class StaffReplyBody
     }
 
     /**
-     * Ends the reply at the first line that is exactly the sender's own name
-     * (below at least one line of answer), and takes the image placeholders
+     * Ends the reply at the first line that is exactly one of the lines the
+     * sender's signature may open with (below at least one line of answer), and takes the image placeholders
      * standing right above it. Only exact, whole-line matches: a name inside
      * a sentence is part of the answer.
      *
      * @param  list<string>  $kept
+     * @param  array<int, string|null>  $starts
      * @return list<string>
      */
-    private function dropSignature(array $kept, ?string $signerName): array
+    private function dropSignature(array $kept, array $starts): array
     {
-        $name = $this->normalizeName((string) $signerName);
-        if (mb_strlen($name) < 3) {
+        // Under three letters is no name to cut on ("Al", an empty field).
+        $names = array_filter(
+            array_map(fn (?string $start) => $this->normalizeName((string) $start), $starts),
+            fn (string $name) => mb_strlen($name) >= 3,
+        );
+        if ($names === []) {
             return $kept;
         }
 
         $answered = false;
         foreach ($kept as $i => $line) {
-            if ($answered && $this->normalizeName($line) === $name) {
+            if ($answered && in_array($this->normalizeName($line), $names, true)) {
                 $kept = array_slice($kept, 0, $i);
                 while ($kept !== [] && (trim(end($kept)) === '' || preg_match(self::IMAGE_PLACEHOLDER, end($kept)))) {
                     array_pop($kept);

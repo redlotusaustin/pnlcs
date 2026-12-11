@@ -707,3 +707,21 @@ it('keeps an inline image the reply itself shows', function () {
     expect(serImport($raw))->toBe('replied')
         ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->attachment)->toEndWith('.png');
 });
+
+it('cuts a signature that opens with the name the email was sent under', function () {
+    $raw = serReplyMail($this->replyTo, $this->ticket, serQuoted("Restarted.\n\nJ. Q. Agent\nSupport Lead"), [
+        'From' => '"J. Q. Agent" <jane@staff.example.test>',
+    ]);
+
+    expect(serImport($raw))->toBe('replied')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->message)->toBe('Restarted.');
+});
+
+it('cuts a signature that opens with the first line of the one saved on the account', function () {
+    $this->admin->update(['signature' => "Kind regards from the helpdesk\nAcme Hosting"]);
+
+    $raw = serReplyMail($this->replyTo, $this->ticket, serQuoted("Restarted.\n\nKind regards from the helpdesk\nAcme Hosting\n555 0100"));
+
+    expect(serImport($raw))->toBe('replied')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->message)->toBe('Restarted.');
+});

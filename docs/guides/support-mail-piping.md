@@ -108,9 +108,11 @@ How it works:
   above any quoted text.
 - **Signatures.** A signature below the quoted text, or after a `-- ` line, is
   never published. For mail clients that put it above the quoted text with no
-  such line, the reply ends at the first line that is exactly the member of
-  staff's own name as it is on their staff account (first and last name), so
-  a signature must start with that name to be removed. A greeting such as
+  such line, the reply ends at the first line that is exactly one of: the member
+  of staff's name on their staff account, the name their email is sent under,
+  or the first line of the signature saved on their staff account. A signature
+  that opens with none of those is published; set the saved signature's first
+  line to match it. A greeting such as
   "Best," above the name stays. In Gmail, unticking **Insert signature before
   quoted text in replies** (Settings → General → Signature) puts the signature
   where it is always removed.

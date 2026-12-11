@@ -252,3 +252,9 @@ it('does not let a signature cut make an unmarked reply publishable', function (
     expect((new StaffReplyBody)->clean("Done.\n\nRuben Ramirez\nCEO", 'Ruben Ramirez'))
         ->toBe(['text' => 'Done.', 'safe' => false, 'note' => false]);
 });
+
+it('cuts at whichever of several signature openings comes first', function () {
+    $body = "Done.\n\nDavid Barnes\nSupport Lead\n\n> ".StaffReplyBody::MARKER;
+
+    expect((new StaffReplyBody)->clean($body, ['David B', 'David Barnes', null, ''])['text'])->toBe('Done.');
+});
