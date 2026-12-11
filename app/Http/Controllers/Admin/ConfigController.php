@@ -72,6 +72,7 @@ use App\Services\Module\ModuleSwitchboard;
 use App\Services\NotificationService;
 use App\Services\PaymentFeeService;
 use App\Services\ServerAccountSync;
+use App\Services\TicketMailImportService;
 use App\Services\TicketMessageEditor;
 use App\Support\Addons\AddonPayloadSanitizer;
 use App\Support\ApiReference;
@@ -1696,15 +1697,18 @@ class ConfigController extends Controller
 
         $template->update($validated);
 
-        // A ticket template's subject without the ticket number severs the
-        // thread: the mail importer matches replies back by that number, so
-        // every reply would open a new ticket. Saved anyway - the operator
-        // may know better - but never silently.
-        $subject = (string) ($validated['subject'] ?? $template->subject);
-        $type = (string) ($validated['type'] ?? $template->type);
+        // A ticket template's subject the mail importer cannot match severs
+        // the thread: it matches replies back by the ticket number, so every
+        // reply would open a new ticket. Saved anyway - the operator may know
+        // better - but never silently. Asking the importer itself, against
+        // the subject as it will be sent, is what keeps the two in step: a
+        // subject can carry {ticket_id} and still not match, because the
+        // importer also wants the word Ticket in front of the digits.
+        $subject = (string) $template->subject;
+        $rendered = str_replace(['{ticket_id}', '{ticket_tid}'], '551234', $subject);
         $warning = null;
-        if ($type === 'support' && filled($subject)
-            && ! preg_match('/\{ticket_(?:tid|id)\}/', $subject)) {
+        if ((string) $template->type === 'support' && filled($subject)
+            && ! TicketMailImportService::threadsInSubject($rendered)) {
             $warning = __('admin.email_templates.subject_tid_warning');
         }
 

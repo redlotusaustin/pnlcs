@@ -1526,6 +1526,7 @@ return [
         'from_hint' => 'Bu şablon için genel göndereni geçersiz kılar. Sistem varsayılanını kullanmak için boş bırakın.',
         'subject_tid_warning' => '{ticket_id} içermeyen bir bilet şablonu konusu zinciri koparır: yanıtlar biletle eşleştirilemez ve yeni biletler açar. Yine de kaydedildi - zinciri korumak için {ticket_id} ekleyin (örn. "[Ticket #{ticket_id}]").',
         'from_hint' => 'Bu e-postayı farklı bir adresten gönderir. Ad yalnızca bir adres girildiğinde kullanılır. Varsayılan gönderen için boş bırakın (destek talebi e-postalarında, departmanın kendi adresi varsa o adres kullanılır).',
+        'subject_tid_warning' => 'Konusunda {ticket_id} bulunmayan bir destek talebi şablonu yanıt zincirini koparır: yanıtlar talebe eşleştirilemez ve yeni talep açar. Yine de kaydedildi — zinciri korumak için {ticket_id} ekleyin (örn. "[Ticket #{ticket_id}]").',
         'source_builtin' => 'Değiştirilmedi: bu e-posta hazır tasarımıyla gider. Aşağıdaki metni değiştirirseniz onun yerine sizin metniniz gönderilir.',
         'source_custom' => 'Bu e-posta için aşağıdaki metniniz, hazır e-postanın yerine gönderilir.',
         'use_builtin' => 'Hazır e-postayı kullan',
