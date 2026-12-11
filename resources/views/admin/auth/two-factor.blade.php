@@ -5,8 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ __('admin.auth.two_factor_title') }} - {{ company_name() }}</title>
     <script>(function(){try{var m=document.cookie.match(/(?:^|;\s*)pnlcs_admin_theme=(dark|light)\b/);document.documentElement.setAttribute('data-theme',m?m[1]:((window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'));}catch(e){}})();</script>
-    @vite("resources/css/app.css")
-    <link rel="stylesheet" href="{{ asset('redlotus-assets/admin-dark.css') }}?v={{ @filemtime(public_path('redlotus-assets/admin-dark.css')) ?: 1 }}">
+    @vite(["resources/css/app.css", "resources/css/admin-dark.css"])
     @include('admin.auth.partials.head')
 </head>
 <body style="margin:0;padding:0;background:var(--pn-body-bg,#f6f6f6);font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;">

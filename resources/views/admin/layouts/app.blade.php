@@ -8,8 +8,7 @@
     {{-- Apply the theme before the stylesheet paints: cookie wins, else the
         system preference. SSR above already covers the cookie for no-JS. --}}
     <script>(function(){try{var m=document.cookie.match(/(?:^|;\s*)pnlcs_admin_theme=(dark|light)\b/);document.documentElement.setAttribute('data-theme',m?m[1]:((window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'));}catch(e){}})();</script>
-    @vite("resources/css/app.css")
-    <link rel="stylesheet" href="{{ asset('redlotus-assets/admin-dark.css') }}?v={{ @filemtime(public_path('redlotus-assets/admin-dark.css')) ?: 1 }}">
+    @vite(["resources/css/app.css", "resources/css/admin-dark.css"])
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous">
     @if(!empty($customFavicon))
     <link rel="icon" href="{{ $customFavicon }}" type="image/png">

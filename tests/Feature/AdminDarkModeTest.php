@@ -26,7 +26,7 @@ test('every admin entry view renders the theme server-side and loads the sheet',
 
         expect($source)->toContain('data-app="admin"')
             ->and($source)->toContain("request()->cookie('pnlcs_admin_theme') === 'dark' ? 'dark' : 'light'")
-            ->and($source)->toContain('redlotus-assets/admin-dark.css');
+            ->and($source)->toContain('resources/css/admin-dark.css');
     }
 });
 
