@@ -65,7 +65,7 @@
 
             <div class="form-group" style="margin-top:16px;">
                 <label class="form-label">{{ __('admin.ticket_spam.reply_to_relays') }}</label>
-                <textarea name="reply_to_relays" rows="4" class="form-control" placeholder="form@redlotusaustin.com&#10;@redlotusaustin.com">{{ $replyToRelays }}</textarea>
+                <textarea name="reply_to_relays" rows="4" class="form-control" placeholder="form@example.com&#10;@example.com">{{ $replyToRelays }}</textarea>
                 <p style="font-size:12px;color:#777;margin-top:4px;">{{ __('admin.ticket_spam.reply_to_relays_hint') }}</p>
             </div>
         </div>

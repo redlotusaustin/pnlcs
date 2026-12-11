@@ -196,7 +196,8 @@ const HARDCODED_VIEW_TEXT_BUDGET = [
     'resources/views/admin/config/tax.blade.php' => 2,
     'resources/views/admin/config/ticket-departments.blade.php' => 4,
     'resources/views/admin/config/ticket-escalation.blade.php' => 1,
-    'resources/views/admin/config/ticket-spam.blade.php' => 2,
+    // Three example lists (addresses, keywords, relay addresses): samples, not prose.
+    'resources/views/admin/config/ticket-spam.blade.php' => 3,
     'resources/views/admin/domains/show.blade.php' => 2,
     'resources/views/admin/invoices/create.blade.php' => 7,
     'resources/views/admin/layouts/app.blade.php' => 1,

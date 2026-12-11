@@ -23,6 +23,10 @@ function checklistAdmin(): Admin
     ]);
 }
 
+// The suite's base class switches bank transfer on for every test, because a
+// shop with no gateway sells nothing. A fresh installation has none.
+beforeEach(fn () => App\Models\GatewaySettings::query()->delete());
+
 function dashboardChecklist(): array
 {
     $response = test()->actingAs(checklistAdmin(), 'admin')->get(route('admin.dashboard'));
