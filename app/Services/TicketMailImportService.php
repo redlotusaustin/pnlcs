@@ -26,7 +26,8 @@ use Illuminate\Support\Str;
 /**
  * Email → ticket pipeline (WHMCS mail import parity).
  *
- * Subject containing [Ticket #123456] appends a reply to that ticket;
+ * Subject containing [Ticket #123456] appends a reply to that ticket, as does
+ * an In-Reply-To/References header naming a Message-ID we wrote;
  * anything else opens a new ticket. Auto-replies and mail loops are
  * dropped, unknown senders are rejected unless the department allows them.
  *
