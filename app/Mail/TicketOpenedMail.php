@@ -36,10 +36,15 @@ class TicketOpenedMail extends Mailable implements ShouldQueue
         $this->localizeTo($this->ticket);
     }
 
-        /**
+    /**
      * Departments carry their own support address; a reply that arrives from
      * the address the customer wrote to reads like part of the same thread.
      * Null when the department has none, so the global From applies.
+     *
+     * This sets the From header, and with no Sender or Return-Path header the
+     * SMTP envelope sender with it, on every copy of the mail: the customer's
+     * and the staff copies alike. A template from_email, applied later on
+     * MessageSending, replaces it.
      */
     private function departmentFrom(): ?Address
     {
