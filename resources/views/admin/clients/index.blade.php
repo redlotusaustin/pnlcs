@@ -24,37 +24,25 @@
         'closed' => __('admin.clients.closed'),
     ];
     $clientQuery = array_filter(['search' => request('search'), 'group_id' => request('group_id')]);
+    // Match the controller: active by default, every status while searching,
+    // and whatever status was asked for.
+    $clientActive = request()->filled('status') ? request('status') : (request()->filled('search') ? 'all' : 'active');
 @endphp
 
 <!-- Status Filter Tabs -->
-<x-status-tabs :items="$clientTabs" :active="request('status', 'active')" :route="'admin.clients.index'" :query="$clientQuery">
+<x-status-tabs :items="$clientTabs" :active="$clientActive" :route="'admin.clients.index'" :query="$clientQuery">
 </x-status-tabs>
 
 <!-- Filter Bar -->
 <div class="card" style="margin-bottom:16px;">
     <div class="card-body" style="padding:12px 16px;">
         <form method="GET" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+            @if(request('status'))<input type="hidden" name="status" value="{{ request('status') }}">@endif
             <div class="form-group" style="margin:0;flex:1;min-width:200px;">
                 <label class="form-label">{{ __('common.actions.search') }}</label>
                 <input type="text" name="search" value="{{ request("search") }}"
                     placeholder="{{ __('common.placeholder.search_clients') }}"
                     class="form-control">
-            </div>
-            <div class="form-group" style="margin:0;">
-                <label class="form-label">{{ __('admin.clients.status_label') }}</label>
-                @php
-                    // Match the controller: active by default, every status
-                    // while searching, and whatever status was asked for.
-                    $statusSelected = request()->filled("status")
-                        ? request("status")
-                        : (request()->filled("search") ? "all" : "active");
-                @endphp
-                <select name="status" class="form-control" style="width:auto;">
-                    <option value="all" {{ $statusSelected == "all" ? "selected" : "" }}>{{ __('common.misc.all_statuses') }}</option>
-                    <option value="active" {{ $statusSelected == "active" ? "selected" : "" }}>{{ __('admin.clients.active') }}</option>
-                    <option value="inactive" {{ $statusSelected == "inactive" ? "selected" : "" }}>{{ __('admin.clients.inactive') }}</option>
-                    <option value="closed" {{ $statusSelected == "closed" ? "selected" : "" }}>{{ __('admin.clients.closed') }}</option>
-                </select>
             </div>
             <div class="form-group" style="margin:0;">
                 <label class="form-label">{{ __('admin.clients.group_label') }}</label>

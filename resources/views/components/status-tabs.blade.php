@@ -6,7 +6,7 @@
      more than a status (search, group, registrar, sort) keep their form for
      the rest and show these tabs for the status. The slot carries whatever
      a page appends at the right edge, like the tickets' guests-only pill. --}}
-<div style="margin-bottom:16px;border-bottom:1px solid #ddd;display:flex;gap:0;flex-wrap:wrap;">
+<div data-status-tabs style="margin-bottom:16px;border-bottom:1px solid #ddd;display:flex;gap:0;flex-wrap:wrap;">
     @foreach($items as $value => $label)
     @php($isActive = (string) $value === (string) $active)
     <a href="{{ route($route, array_merge(array_filter($query, fn ($v) => $v !== '' && $v !== null), ['status' => $value])) }}"

@@ -16,7 +16,7 @@
     $adminQuery = ['q' => request('q')];
 @endphp
 
-<!-- Status Filter Tabs --><!-- Status Filter Tabs -->
+<!-- Status Filter Tabs -->
 <x-status-tabs :items="$adminTabs" :active="request('status', '')" :route="'admin.services.index'" :query="$adminQuery">
 </x-status-tabs>
 

@@ -14,7 +14,7 @@
     $adminQuery = [];
 @endphp
 
-<!-- Status Filter Tabs --><!-- Status Filter Tabs -->
+<!-- Status Filter Tabs -->
 <x-status-tabs :items="$adminTabs" :active="request('status', '')" :route="'admin.orders.index'" :query="$adminQuery">
 </x-status-tabs>
 
