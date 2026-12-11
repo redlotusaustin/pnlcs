@@ -187,7 +187,7 @@ it('sorts the ticket list by subject, department, priority, status and last repl
         'status' => 'Closed', 'last_reply' => now()->subDays(5),
     ]);
 
-    $get = fn (array $q) => $this->actingAs($admin, 'admin')->get(route('admin.tickets.index', $q))->assertOk();
+    $get = fn (array $q) => $this->actingAs($admin, 'admin')->get(route('admin.tickets.index', $q + ['status' => 'all']))->assertOk();
 
     expect(listedIds($get(['sort' => 'subject', 'dir' => 'asc']), 'tickets'))->toBe([$high->id, $medium->id, $low->id])
         ->and(listedIds($get(['sort' => 'subject', 'dir' => 'desc']), 'tickets'))->toBe([$low->id, $medium->id, $high->id])
