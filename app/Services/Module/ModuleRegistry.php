@@ -63,8 +63,11 @@ class ModuleRegistry
         'registrar' => RegistrarModuleInterface::class,
         'ssl' => SslModuleInterface::class,
         // A mail module IS a mailbox client: its manifest class implements
-        // MailboxClientInterface, and its provider rebinds the interface for
-        // the departments it serves (import_protocol routing is the module's).
+        // MailboxClientInterface. The type only gets the module discovered,
+        // contract-checked and its provider loaded - no core code reads the
+        // mail registry. The provider has to replace the container binding
+        // with a client that falls back to the shipped IMAP client for the
+        // departments the module does not serve.
         'mail' => MailboxClientInterface::class,
     ];
 
