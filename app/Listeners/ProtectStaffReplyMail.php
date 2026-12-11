@@ -11,10 +11,13 @@ use Illuminate\Mail\Events\MessageSending;
  * to the customer in their name. So this copy goes to that member of staff
  * and nobody else, and says where their reply ends.
  *
- * Runs after ApplyEmailTemplate, which copies ticket mail to the customer's
- * contacts and to the operator's copy-to addresses - right for the customer's
- * copy, a handed-over signature on this one. Done on the finished message, so
- * it holds whatever template shaped it and whoever adds a copy next.
+ * Registered twice (EventServiceProvider). Once straight after
+ * ApplyEmailTemplate, which copies ticket mail to the customer's contacts and
+ * to the operator's copy-to addresses - right for the customer's copy, a
+ * handed-over signature on this one - and before the text part is made from
+ * the HTML, so the marker is in both. And once more as the last listener,
+ * after the addons' pre-send hook, so a copy added there comes off as well.
+ * Running twice changes nothing: the marker is only placed where it is not.
  */
 class ProtectStaffReplyMail
 {
@@ -42,14 +45,14 @@ class ProtectStaffReplyMail
         $hint = __('email.ticket_reply.staff_reply_hint', ['tag' => StaffReplyBody::NOTE_TAG]);
 
         $html = $message->getHtmlBody();
-        if (is_string($html) && $html !== '') {
+        if (is_string($html) && $html !== '' && ! str_contains($html, StaffReplyBody::MARKER)) {
             $block = view('emails.partials.staff-reply-marker', ['marker' => StaffReplyBody::MARKER, 'hint' => $hint])->render();
             $marked = preg_replace('/<body\b[^>]*>/i', '$0'.addcslashes($block, '\\$'), $html, 1, $placed);
             $message->html($placed ? $marked : $block.$html);
         }
 
         $text = $message->getTextBody();
-        if (is_string($text) && $text !== '') {
+        if (is_string($text) && $text !== '' && ! str_contains($text, StaffReplyBody::MARKER)) {
             $message->text(StaffReplyBody::MARKER."\n".$hint."\n\n".$text);
         }
     }

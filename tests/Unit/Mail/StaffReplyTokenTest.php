@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Admin;
+use App\Models\AdminRole;
 use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\TicketDepartment;
@@ -16,16 +17,29 @@ function tokenTicket(array $department = [], array $ticket = []): Ticket
 {
     $department = TicketDepartment::factory()->create(array_merge(['email' => 'support@pnlcs-test.com'], $department));
 
+    // The member of staff under test handles every department a ticket is
+    // made in, so a refusal below is the one the test is about.
+    test()->admin->update(['support_departments' => [...(test()->admin->support_departments ?? []), $department->id]]);
+
     return Ticket::factory()->create(array_merge([
         'tid' => (string) random_int(100000, 999999),
         'department_id' => $department->id,
     ], $ticket));
 }
 
+function tokenAdmin(array $attributes = []): Admin
+{
+    return Admin::factory()->create(array_merge([
+        'role_id' => AdminRole::factory()->fullAdmin()->create()->id,
+        'is_disabled' => false,
+        'support_departments' => [],
+    ], $attributes));
+}
+
 beforeEach(function () {
     Setting::set(StaffReplyToken::SETTING, '1');
     $this->tokens = new StaffReplyToken;
-    $this->admin = Admin::factory()->create(['is_disabled' => false]);
+    $this->admin = tokenAdmin();
 });
 
 it('issues an address that verifies for the same member of staff and ticket', function () {
@@ -83,7 +97,7 @@ it('refuses a token issued for another ticket', function () {
 
 it('refuses a signature moved onto another member of staff', function () {
     $ticket = tokenTicket();
-    $colleague = Admin::factory()->create(['is_disabled' => false]);
+    $colleague = tokenAdmin(['support_departments' => [$ticket->department_id]]);
     $address = str_replace("+a{$this->admin->id}.", "+a{$colleague->id}.", $this->tokens->issue($this->admin, $ticket));
 
     expect($this->tokens->verify(['delivered-to' => $address], $ticket))->toBeNull();
@@ -135,4 +149,54 @@ it('trusts the signature, not the header it arrived in', function () {
 it('finds no token in ordinary mail', function () {
     expect($this->tokens->extract(['to' => 'support@pnlcs-test.com', 'cc' => 'jane+work@example.com']))->toBeNull()
         ->and($this->tokens->extract([]))->toBeNull();
+});
+
+it('issues nothing to, and takes nothing from, staff who may not reply to tickets', function () {
+    $ticket = tokenTicket();
+    $address = $this->tokens->issue($this->admin, $ticket);
+
+    // Same person, moved to a role that can look but not answer - after the
+    // notification, and its address, had already gone out.
+    $this->admin->update(['role_id' => AdminRole::factory()->create(['is_full_admin' => false, 'permissions' => ['list_tickets']])->id]);
+    $this->admin->refresh();
+
+    expect($this->tokens->verify(['delivered-to' => $address], $ticket))->toBeNull()
+        ->and($this->tokens->issue($this->admin, $ticket))->toBeNull();
+
+    $this->admin->role->update(['permissions' => ['list_tickets', 'reply_tickets']]);
+
+    expect($this->tokens->verify(['delivered-to' => $address], $ticket)?->id)->toBe($this->admin->id);
+});
+
+it('stops honouring an address once the member of staff is taken off the department', function () {
+    $ticket = tokenTicket();
+    $address = $this->tokens->issue($this->admin, $ticket);
+
+    $this->admin->update(['support_departments' => []]);
+
+    expect($this->tokens->verify(['delivered-to' => $address], $ticket))->toBeNull()
+        ->and($this->tokens->issue($this->admin->fresh(), $ticket))->toBeNull();
+});
+
+it('stops honouring an address when the ticket moves to a department they do not handle', function () {
+    $ticket = tokenTicket();
+    $address = $this->tokens->issue($this->admin, $ticket);
+
+    $ticket->update(['department_id' => TicketDepartment::factory()->create()->id]);
+
+    expect($this->tokens->verify(['delivered-to' => $address], $ticket->fresh()))->toBeNull();
+});
+
+it('does not take a customer\'s own plus address for a token', function () {
+    expect($this->tokens->extract(['cc' => 'jane+a1.2@gmail.com']))->toBeNull()
+        ->and($this->tokens->extract(['to' => 'ops+a2026.12@corp.test']))->toBeNull()
+        ->and($this->tokens->extract(['to' => 'support+a12@pnlcs-test.com']))->toBeNull();
+});
+
+it('reads Delivered-To before X-Original-To', function () {
+    $ticket = tokenTicket();
+    $valid = $this->tokens->issue($this->admin, $ticket);
+
+    expect($this->tokens->verify(['x-original-to' => 'support+a1.000000.deadbeefdeadbeef@pnlcs-test.com', 'delivered-to' => $valid], $ticket)?->id)->toBe($this->admin->id)
+        ->and($this->tokens->verify(['x-original-to' => $valid], $ticket)?->id)->toBe($this->admin->id);
 });

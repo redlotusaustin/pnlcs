@@ -20,8 +20,11 @@ use App\Models\Ticket;
  * ordinary mail.
  *
  * The token is a pure function of (admin id, ticket number, APP_KEY), so
- * nothing is stored and nothing expires: it stops working when the ticket is
- * closed (the importer's rule) or the member of staff is disabled.
+ * nothing is stored and nothing expires. What it proves is who is replying;
+ * whether they may is asked again on every use (mayAnswer()), so it stops
+ * working the moment the member of staff is disabled, loses the permission to
+ * reply to tickets or is taken off the ticket's department - and, by the
+ * importer's rule, when the ticket is closed.
  */
 class StaffReplyToken
 {
@@ -36,10 +39,16 @@ class StaffReplyToken
      * what verifies, so a truncated or mangled one is still seen - and
      * refused - instead of passing for mail that never had one.
      */
-    private const CANDIDATE_PATTERN = '/\+a(\d+)\.(\d+)(?:\.([0-9a-z]*))?@/i';
+    private const CANDIDATE_PATTERN = '/\+a(\d+)\.(\d{6})(?:\.([0-9a-z]*))?@/i';
 
-    /** Where the delivered address is looked for, most trustworthy hop first. */
-    private const RECIPIENT_HEADERS = ['delivered-to', 'x-original-to', 'to', 'cc'];
+    /**
+     * Where the delivered address is looked for. X-Original-To last: only a
+     * Postfix delivery adds it, and then Delivered-To is there as well.
+     */
+    private const RECIPIENT_HEADERS = ['delivered-to', 'to', 'cc', 'x-original-to'];
+
+    /** What the ticket page asks of whoever presses Reply (routes/admin.php). */
+    private const PERMISSION = 'reply_tickets';
 
     private const SIGNATURE_LENGTH = 16;
 
@@ -53,7 +62,8 @@ class StaffReplyToken
     /**
      * The reply address for this member of staff on this ticket, or null when
      * there is none to give: the feature is off, the department has no usable
-     * address, or the ticket has no ticket number.
+     * address, the ticket has no ticket number, or this member of staff may
+     * not answer it - they still get the notification, with nothing to sign.
      */
     public function issue(Admin $admin, Ticket $ticket): ?string
     {
@@ -62,6 +72,7 @@ class StaffReplyToken
 
         if (! $this->enabled()
             || ! $admin->id
+            || ! $this->mayAnswer($admin, $ticket)
             || ! preg_match('/^\d{6}$/', $tid)
             || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return null;
@@ -95,8 +106,8 @@ class StaffReplyToken
      * The member of staff a message may speak for on this ticket, or null.
      *
      * Null covers every refusal alike - feature off, no token, bad signature,
-     * a token for another ticket, an unknown or disabled member of staff - so
-     * a caller cannot act on a half-valid token by mistake. Use extract() to
+     * a token for another ticket, a member of staff who is unknown or may no
+     * longer answer this ticket - so a caller cannot act on a half-valid token by mistake. Use extract() to
      * tell "no token" from "refused".
      *
      * @param  array<string, string>  $headers
@@ -112,7 +123,24 @@ class StaffReplyToken
             return null;
         }
 
-        return Admin::where('id', $token['admin_id'])->where('is_disabled', false)->first();
+        $admin = Admin::find($token['admin_id']);
+
+        return $admin && $this->mayAnswer($admin, $ticket) ? $admin : null;
+    }
+
+    /**
+     * Whether this member of staff may answer this ticket today: what the
+     * ticket page would ask of them, plus being on the ticket's department,
+     * which is what got them the notification. Asked when the address is
+     * issued and again when it is used, because the address itself never
+     * expires and a role or a department can be taken away after it was sent.
+     */
+    private function mayAnswer(Admin $admin, Ticket $ticket): bool
+    {
+        return ! $admin->is_disabled
+            && $admin->role !== null
+            && $admin->hasPermission(self::PERMISSION)
+            && $admin->handlesDepartment($ticket->department_id !== null ? (int) $ticket->department_id : null);
     }
 
     /** 64 bits of HMAC-SHA256 under APP_KEY, bound to one member of staff and one ticket. */

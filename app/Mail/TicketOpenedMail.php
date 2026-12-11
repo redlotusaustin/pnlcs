@@ -18,12 +18,21 @@ class TicketOpenedMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
     use LocalizesToRecipient;
 
+    /**
+     * The signed reply address of a staff copy (StaffReplyToken), null on
+     * every other copy. Declared with its default rather than promoted in the
+     * constructor: a job queued by a release that did not have it is restored
+     * without running the constructor, and must find null here, not nothing.
+     */
+    public ?string $staffReplyTo = null;
+
     public function __construct(
         public Ticket $ticket,
         public bool $isAdmin = false,
         public bool $byStaff = false,
-        public ?string $staffReplyTo = null
+        ?string $staffReplyTo = null
     ) {
+        $this->staffReplyTo = $staffReplyTo;
         $this->localizeTo($this->ticket);
     }
 

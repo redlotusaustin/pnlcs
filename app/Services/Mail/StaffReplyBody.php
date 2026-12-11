@@ -9,7 +9,9 @@ namespace App\Services\Mail;
  * A staff reply is published to a customer, so an uncertain body is a leak
  * risk rather than an untidy one. Whenever this cannot say where the reply
  * ends, it reports the text as not safe and the importer files it as an
- * internal note instead.
+ * internal note instead. It never guesses towards publishing: text it would
+ * have to drop from the middle of a reply, or a quoted mail header it cannot
+ * be sure it removed, makes the whole reply a note.
  */
 class StaffReplyBody
 {
@@ -23,11 +25,23 @@ class StaffReplyBody
     /** First line of a reply that is meant for colleagues only. */
     public const NOTE_TAG = '#note';
 
-    /** How far below an Outlook "From:" line its "Sent:" line may sit. */
+    /** How many of the lines under a "From:" line must be header lines too. */
+    private const HEADER_BLOCK_MIN_FOLLOWERS = 2;
+
+    /** How far under it they are looked for. */
     private const HEADER_BLOCK_REACH = 4;
 
     /** The longest run of lines a mail client's "On ... wrote:" line wraps into. */
     private const ATTRIBUTION_MAX_LINES = 3;
+
+    /** "From: x", "Gesendet: x", "Wysłano: x" - a mail header line in any language. */
+    private const HEADER_LINE = '/^\s*\p{L}[\p{L} .\-]{0,24}:\s+\S/u';
+
+    /** "-----Original Message-----" and its translations: a caption between rules. */
+    private const CAPTION_RULE = '/^\s*-{3,}\s*[^\s-][^-]*-{3,}\s*$/u';
+
+    /** What an "On ... wrote:" line names that a sentence ending in a colon does not: an address, a time or a year. */
+    private const ATTRIBUTION_DETAIL = '/<[^>\s]+@[^>\s]+>|\d{1,2}[:.]\d{2}|\b(?:19|20)\d{2}\b/';
 
     /**
      * @return array{text: string, safe: bool, note: bool}
@@ -40,19 +54,21 @@ class StaffReplyBody
         $lines = preg_split('/\R/', $bodyText) ?: [];
 
         $cut = $this->firstCut($lines);
-        if ($cut !== null) {
-            $lines = $this->dropAttribution(array_slice($lines, 0, $cut));
-        }
+        $kept = $cut === null ? $lines : $this->dropAttribution(array_slice($lines, 0, $cut));
 
-        $text = trim(implode("\n", $lines));
-        $note = (bool) preg_match('/^'.preg_quote(self::NOTE_TAG, '/').'\b[ \t]*/i', $text, $tag);
+        $text = trim(implode("\n", $kept));
+        $note = (bool) preg_match('/^#\s*notes?\b[:\s]*/i', $text, $tag);
         if ($note) {
             $text = trim(substr($text, strlen($tag[0])));
         }
 
         return [
             'text' => $text,
-            'safe' => $cut !== null && $text !== '' && ! preg_match(StaffReplyToken::TOKEN_PATTERN, $text),
+            'safe' => $cut !== null
+                && $text !== ''
+                && $this->onlyTrailBelow($lines, $cut)
+                && ! $this->endsInQuotedHeader($kept)
+                && ! preg_match(StaffReplyToken::TOKEN_PATTERN, $text),
             'note' => $note,
         ];
     }
@@ -67,7 +83,7 @@ class StaffReplyBody
     private function firstCut(array $lines): ?int
     {
         foreach ($lines as $i => $line) {
-            if (stripos($line, self::MARKER) !== false || $this->startsQuotedMail($lines, $i)) {
+            if ($this->isMarker($line) || $this->startsQuotedMail($lines, $i)) {
                 return $i;
             }
         }
@@ -75,21 +91,36 @@ class StaffReplyBody
         return null;
     }
 
+    private function isMarker(string $line): bool
+    {
+        return stripos($line, self::MARKER) !== false;
+    }
+
     /** @param  list<string>  $lines */
     private function startsQuotedMail(array $lines, int $i): bool
     {
         $line = $lines[$i];
 
-        return str_starts_with($line, '>')                                 // a quoted line
-            || (bool) preg_match('/^-- ?$/', $line)                        // RFC 3676 signature delimiter
-            || (bool) preg_match('/^\s*-{2,}\s*Original Message\s*-{2,}\s*$/i', $line)
-            || (bool) preg_match('/^\s*_{10,}\s*$/', $line)                // Outlook's rule above the quoted header
+        return str_starts_with($line, '>')                       // a quoted line
+            || $this->isSignatureDelimiter($line)
+            || (bool) preg_match(self::CAPTION_RULE, $line)      // -----Original Message-----
+            || (bool) preg_match('/^\s*_{10,}\s*$/', $line)      // Outlook's rule above the quoted header
             || $this->startsHeaderBlock($lines, $i);
+    }
+
+    /** RFC 3676: "-- " alone on a line; everything under it is the signature. */
+    private function isSignatureDelimiter(string $line): bool
+    {
+        return (bool) preg_match('/^-- ?$/', $line);
     }
 
     /**
      * Outlook quotes the original as a header block rather than with ">":
-     * "From: ..." followed closely by "Sent: ...".
+     * "From: ..." with "Sent: ...", "To: ...", "Subject: ..." under it. Only
+     * the English "From:" opens one here; a block in another language is not
+     * cut at but caught by endsInQuotedHeader(), because a staff member's own
+     * "Host: ... / User: ... / Port: ..." list has the same shape and cutting
+     * at it would publish half a reply.
      *
      * @param  list<string>  $lines
      */
@@ -99,41 +130,119 @@ class StaffReplyBody
             return false;
         }
 
-        foreach (array_slice($lines, $i + 1, self::HEADER_BLOCK_REACH) as $next) {
-            if (preg_match('/^\s*(Sent|Date):\s+\S/i', $next)) {
+        $followers = array_filter(
+            array_slice($lines, $i + 1, self::HEADER_BLOCK_REACH),
+            fn (string $next) => (bool) preg_match(self::HEADER_LINE, $next)
+        );
+
+        return count($followers) >= self::HEADER_BLOCK_MIN_FOLLOWERS;
+    }
+
+    /**
+     * Is everything from the cut down to our marker (or to the end, when the
+     * mail client dropped the marker) quoted mail? Words of the member of
+     * staff's own down there - an answer typed between quoted lines, a second
+     * paragraph under a quote - would be thrown away by the cut, and what is
+     * published would be half a reply. Under a signature delimiter anything
+     * goes: that is the signature.
+     *
+     * @param  list<string>  $lines
+     */
+    private function onlyTrailBelow(array $lines, int $cut): bool
+    {
+        if ($this->isMarker($lines[$cut]) || $this->isSignatureDelimiter($lines[$cut])) {
+            return true;
+        }
+
+        foreach (array_slice($lines, $cut + 1) as $line) {
+            if ($this->isMarker($line)) {
                 return true;
+            }
+
+            $isTrail = trim($line) === ''
+                || str_starts_with($line, '>')
+                || preg_match(self::HEADER_LINE, $line)
+                || preg_match(self::CAPTION_RULE, $line)
+                || preg_match('/^\s*_{10,}\s*$/', $line);
+
+            if (! $isTrail) {
+                return false;
             }
         }
 
-        return false;
+        return true;
+    }
+
+    /**
+     * Does what is left end in something that looks like a quoted mail header
+     * - two or more "Word: value" lines together, or a "wrote:" line naming an
+     * address? That is a mail client's header block in a language the cut
+     * does not know, sitting right above the marker; publishing it would show
+     * the customer the staff member's own address.
+     *
+     * @param  list<string>  $kept
+     */
+    private function endsInQuotedHeader(array $kept): bool
+    {
+        $paragraph = $this->lastParagraph($kept);
+
+        $headerLines = array_filter($paragraph, fn (string $line) => (bool) preg_match(self::HEADER_LINE, $line));
+
+        return count($headerLines) >= 2
+            || ($paragraph !== []
+                && str_ends_with(rtrim(end($paragraph)), ':')
+                && preg_match('/<[^>\s]+@[^>\s]+>/', implode(' ', $paragraph)));
     }
 
     /**
      * Drop the "On 10 Dec 2026, Support <support@...> wrote:" line a mail
      * client leaves above the quote. Recognised by shape, not by words, so it
-     * works in any language: the last paragraph, a few lines at most, naming a
-     * date and ending in a colon.
+     * works in any language: the last paragraph, a few lines at most, ending
+     * in a colon and naming an address, a time or a year - which a staff
+     * member's own "Please run these 2 commands:" does not.
      *
      * @param  list<string>  $lines
      * @return list<string>
      */
     private function dropAttribution(array $lines): array
     {
-        while ($lines !== [] && trim(end($lines)) === '') {
-            array_pop($lines);
+        $paragraph = $this->lastParagraph($lines);
+
+        $isAttribution = $paragraph !== []
+            && count($paragraph) <= self::ATTRIBUTION_MAX_LINES
+            && str_ends_with(rtrim(end($paragraph)), ':')
+            && preg_match(self::ATTRIBUTION_DETAIL, implode(' ', $paragraph));
+
+        if (! $isAttribution) {
+            return $lines;
         }
 
-        $start = count($lines);
+        $end = count($lines);
+        while ($end > 0 && trim($lines[$end - 1]) === '') {
+            $end--;
+        }
+
+        return array_slice($lines, 0, $end - count($paragraph));
+    }
+
+    /**
+     * The last run of non-blank lines.
+     *
+     * @param  list<string>  $lines
+     * @return list<string>
+     */
+    private function lastParagraph(array $lines): array
+    {
+        $end = count($lines);
+        while ($end > 0 && trim($lines[$end - 1]) === '') {
+            $end--;
+        }
+
+        $start = $end;
         while ($start > 0 && trim($lines[$start - 1]) !== '') {
             $start--;
         }
 
-        $paragraph = array_slice($lines, $start);
-        $isAttribution = $paragraph !== []
-            && count($paragraph) <= self::ATTRIBUTION_MAX_LINES
-            && str_ends_with(rtrim(end($paragraph)), ':')
-            && preg_match('/\d/', implode(' ', $paragraph));
-
-        return $isAttribution ? array_slice($lines, 0, $start) : $lines;
+        return array_slice($lines, $start, $end - $start);
     }
 }

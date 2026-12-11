@@ -266,10 +266,15 @@ class TicketMailImportService
         // told from the answer: kept for colleagues, shown to no customer.
         // The whole text when nothing clean is left, so no words are lost.
         if ($reply['note'] || ! $reply['safe']) {
+            // Notes carry no files. Say so in the note rather than lose them
+            // without a word: the sender still has the originals.
+            $files = count($mail['attachments'] ?? []);
+
             TicketNote::create([
                 'ticket_id' => $ticket->id,
                 'admin' => $admin->username,
-                'message' => $reply['text'] !== '' ? $reply['text'] : $body,
+                'message' => ($reply['text'] !== '' ? $reply['text'] : $body)
+                    .($files > 0 ? "\n\n[{$files} attachment(s) on this email were not kept.]" : ''),
             ]);
             $this->log($department, $mail, "staff_note_added:{$ticket->tid}:a{$admin->id}");
 

@@ -59,6 +59,9 @@ class EventServiceProvider extends ServiceProvider
             AddPlainTextPart::class,
             // Last: addons see the message exactly as it will be sent.
             \App\Listeners\RunEmailPreSendHook::class,
+            // Again, after the addons: a copy one of them added to a signed
+            // staff copy comes off too.
+            \App\Listeners\ProtectStaffReplyMail::class,
         ],
         ClientCreated::class => [
             [SendNotificationListener::class, 'handleClientCreated'],

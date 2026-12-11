@@ -136,3 +136,76 @@ it('keeps a closing line that ends in a colon but is no "wrote:" line', function
 
     expect($result['text'])->toBe("Thanks for waiting.\n\nPlease send us the following:");
 });
+
+it('holds back a reply whose quoted header block is in a language it does not know', function () {
+    // German Outlook, replying to HTML mail: no ">" and no rule, only the
+    // header block - which names the staff member's own address - right above
+    // the marker. Publishing "everything above the marker" would send it out.
+    $result = cleanReply(implode("\n", [
+        'Das ist behoben.',
+        '',
+        'Von: Support <support@pnlcs-test.com>',
+        'Gesendet: Donnerstag, 10. Dezember 2026 15:04',
+        'An: Jane Agent <jane.private@staff.example.test>',
+        'Betreff: [Ticket #551234] Mail delivery is failing',
+        '',
+        StaffReplyBody::MARKER,
+        'Nothing leaves the server.',
+    ]));
+
+    expect($result['safe'])->toBeFalse();
+});
+
+it('cuts a translated original-message rule by its shape', function () {
+    $result = cleanReply(implode("\n", [
+        'Das ist behoben.',
+        '',
+        '-----Ursprüngliche Nachricht-----',
+        'Von: Support <support@pnlcs-test.com>',
+        'Gesendet: Donnerstag, 10. Dezember 2026 15:04',
+        'An: Jane Agent <jane.private@staff.example.test>',
+        'Betreff: [Ticket #551234] Mail delivery is failing',
+        '',
+        StaffReplyBody::MARKER,
+        'Nothing leaves the server.',
+    ]));
+
+    expect($result)->toBe(['text' => 'Das ist behoben.', 'safe' => true, 'note' => false]);
+});
+
+it('holds back a "wrote:" line that names an address but was not recognised as one', function () {
+    $result = cleanReply("Done.\n\nSupport\nvia the helpdesk\nof Acme Hosting\n<support@pnlcs-test.com> wrote:\n> ".StaffReplyBody::MARKER);
+
+    expect($result['safe'])->toBeFalse();
+});
+
+it('holds back a reply written between the quoted lines rather than publish half of it', function () {
+    $result = cleanReply(implode("\n", [
+        'Run this:',
+        '',
+        '> /etc/init.d/nginx restart',
+        '',
+        'then tell me what it prints.',
+        '',
+        'On Thu, Dec 10, 2026 at 3:04 PM Support <support@pnlcs-test.com> wrote:',
+        '> '.StaffReplyBody::MARKER,
+        '> quoted',
+    ]));
+
+    expect($result['safe'])->toBeFalse();
+});
+
+it('holds back a reply with words under the quote when the marker is gone', function () {
+    expect(cleanReply("Hi John,\n\n> is it fixed?\n\nYes, since this morning.")['safe'])->toBeFalse();
+});
+
+it('keeps the staff member\'s own last line when it ends in a colon and has a number', function () {
+    $result = cleanReply("Hi,\n\nPlease run these 2 commands:\n\n> ".StaffReplyBody::MARKER."\n> quoted");
+
+    expect($result)->toBe(['text' => "Hi,\n\nPlease run these 2 commands:", 'safe' => true, 'note' => false]);
+});
+
+it('takes #notes and "#note:" for the note tag too', function () {
+    expect(cleanReply("#notes waiting on the registrar\n\n> quoted"))->toBe(['text' => 'waiting on the registrar', 'safe' => true, 'note' => true])
+        ->and(cleanReply("#note: waiting on the registrar\n\n> quoted"))->toBe(['text' => 'waiting on the registrar', 'safe' => true, 'note' => true]);
+});

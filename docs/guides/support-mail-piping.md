@@ -75,16 +75,19 @@ and the ticket form (**Setup → General Settings → reCAPTCHA**) and fill in t
 
 ## Staff answering by email
 
-Staff who are told about a department's tickets (**Setup → Staff Management**,
-the departments and the ticket alert on each member of staff) can answer a
-ticket by replying to that notification, without opening the panel. Switch it
-on under **Setup → General Settings → Mail → Let staff answer tickets by
+Staff who are told about a department's tickets (**Setup → Staff Management**:
+the departments ticked on each member of staff, with **Email new tickets in
+these departments** switched on) can answer a ticket by replying to that
+notification, without opening the panel. Switch it on under **Setup → General
+Settings → Notifications → Mail Configuration → Let staff answer tickets by
 replying to the notification email**. It is off by default.
 
 What it needs:
 
 - The ticket's department has an **email address**, and that mailbox is
   imported (above).
+- The member of staff has a role that may **reply to tickets**. Others in the
+  department still get the notification, but cannot answer it by email.
 - The mailbox accepts **plus addressing** and keeps the full address in a
   header. Google Workspace does. A self-hosted Postfix needs
   `recipient_delimiter = +`. Without it, replies never arrive.
@@ -100,13 +103,18 @@ How it works:
   it had been typed on the ticket page. Attachments follow the same limits as
   any imported mail.
 - Only the text above `--- Reply above this line ---` is published. The quoted
-  notification and anything under it are removed.
+  notification and anything under it are removed. The reply also ends at the
+  first quoted line (`>`) or signature delimiter (`-- `), so write the answer
+  above any quoted text.
 - A reply whose first line is `#note` is saved as an **internal note** instead.
-  Nobody is emailed.
-- If the importer cannot tell where the reply ends (the mail client removed
-  the marker and quoted nothing recognisable), the text is saved as an internal
-  note rather than shown to the customer. Check the ticket's notes if a reply
-  did not go out.
+  Nobody is emailed. Files attached to it are not kept; the note says so.
+- If the importer cannot be sure what the reply is, the whole text is saved as
+  an internal note rather than shown to the customer. That happens when the
+  quoted text was deleted altogether, when the answer is written between the
+  quoted lines, when the reply is empty, when a quoted mail header is left
+  above the marker (some mail clients in languages other than English), or
+  when the text contains a signed reply address. **The sender is not told.**
+  If a reply did not go out, look at the ticket's notes first.
 
 What to know before switching it on:
 
@@ -118,9 +126,13 @@ What to know before switching it on:
   the panel and to no other ticket.
 - **A closed ticket refuses emailed staff replies.** Reopen it in the panel
   first.
+- **Reply rights are checked again when the reply arrives.** A member of staff
+  who has since been disabled, taken off the department, or moved to a role
+  that may not reply to tickets is refused, even with an old notification.
 - A reply with an address that fails the check (altered, for another ticket,
-  from a disabled member of staff, or sent while the feature is off) is
-  rejected and recorded in the ticket mail log (the `ticket_mail_logs` table)
+  for a closed ticket, from a member of staff who may no longer answer it, or
+  sent while the feature is off) is rejected. The sender gets no bounce. It is
+  recorded in the ticket mail log (the `ticket_mail_logs` table)
   with the status `rejected_staff_token:<ticket number>`. It never opens a new
   ticket. Accepted ones are recorded as `staff_reply_added` or
   `staff_note_added`, with the ticket number and the staff id.

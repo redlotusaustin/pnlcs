@@ -20,12 +20,21 @@ class TicketReplyMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
     use LocalizesToRecipient;
 
+    /**
+     * The signed reply address of a staff copy (StaffReplyToken), null on
+     * every other copy. Declared with its default rather than promoted in the
+     * constructor: a job queued by a release that did not have it is restored
+     * without running the constructor, and must find null here, not nothing.
+     */
+    public ?string $staffReplyTo = null;
+
     public function __construct(
         public Ticket $ticket,
         public string $replyMessage,
         public bool $isStaffReply = false,
-        public ?string $staffReplyTo = null
+        ?string $staffReplyTo = null
     ) {
+        $this->staffReplyTo = $staffReplyTo;
         $this->localizeTo($this->ticket);
     }
 
@@ -100,12 +109,16 @@ class TicketReplyMail extends Mailable implements ShouldQueue
             ? $this->ticket->replies->filter(fn ($reply) => $reply->admin !== null)->last()?->attachment
             : null;
 
-        if (! $attachment || ! Storage::disk('local')->exists($attachment)) {
-            return [];
-        }
+        // One path from the ticket page, a comma-separated list from a reply
+        // that arrived by email (TicketMailImportService::storeAttachments()).
+        $paths = array_filter(
+            array_map('trim', explode(',', (string) $attachment)),
+            fn (string $path) => $path !== '' && Storage::disk('local')->exists($path)
+        );
 
-        return [
-            Attachment::fromStorageDisk('local', $attachment),
-        ];
+        return array_values(array_map(
+            fn (string $path) => Attachment::fromStorageDisk('local', $path),
+            $paths
+        ));
     }
 }

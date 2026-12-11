@@ -445,3 +445,114 @@ it('is switched on and off from the mail settings', function () {
     $this->actingAs($actor, 'admin')->post(route('admin.settings.general.update'), [StaffReplyToken::SETTING => 'yes'])
         ->assertSessionHasErrors(StaffReplyToken::SETTING);
 });
+
+// ---------------------------------------------------------------------------
+// Who may answer is asked again when the reply arrives
+// ---------------------------------------------------------------------------
+
+it('refuses the reply of staff taken off the department after the notification went out', function () {
+    $this->admin->update(['support_departments' => []]);
+    $tickets = Ticket::count();
+
+    $outcome = serImport(serReplyMail($this->replyTo, $this->ticket, serQuoted('I moved to billing last week.')));
+
+    expect($outcome)->toBe('rejected')
+        ->and(Ticket::count())->toBe($tickets)
+        ->and(TicketReply::count())->toBe(0)
+        ->and(TicketMailLog::latest('id')->first()->status)->toBe("rejected_staff_token:{$this->ticket->tid}");
+
+    Mail::assertNothingQueued();
+});
+
+it('refuses the reply of staff whose role no longer lets them answer tickets', function () {
+    $this->admin->update(['role_id' => AdminRole::factory()->create(['is_full_admin' => false, 'permissions' => ['list_tickets']])->id]);
+
+    expect(serImport(serReplyMail($this->replyTo, $this->ticket, serQuoted('Read-only now.'))))->toBe('rejected')
+        ->and(TicketReply::count())->toBe(0);
+});
+
+it('still notifies staff who may not answer tickets, without a signed address', function () {
+    $viewer = serAdmin($this->department, [
+        'role_id' => AdminRole::factory()->create(['is_full_admin' => false, 'permissions' => ['list_tickets']])->id,
+    ]);
+
+    event(new TicketOpened($this->ticket));
+
+    $queued = serQueued(TicketOpenedMail::class);
+    expect($queued[$viewer->email]->staffReplyTo)->toBeNull()
+        ->and($queued[$this->admin->email]->staffReplyTo)->toBe($this->replyTo);
+});
+
+// ---------------------------------------------------------------------------
+// Edges the review found
+// ---------------------------------------------------------------------------
+
+it('protects and marks the staff copy of a new-ticket mail as well', function () {
+    Mail::swap(new MailManager(app()));
+    Setting::set(ApplyEmailTemplate::COPY_SETTING, 'everything@example.test');
+
+    $sent = [];
+    Event::listen(MessageSent::class, function (MessageSent $event) use (&$sent) {
+        $sent[] = $event->message;
+    });
+
+    Mail::to($this->admin->email)->send(new TicketOpenedMail($this->ticket, true, staffReplyTo: $this->replyTo));
+
+    expect($sent)->toHaveCount(1)
+        ->and($sent[0]->getReplyTo()[0]->getAddress())->toBe($this->replyTo)
+        ->and($sent[0]->getBcc())->toBe([])
+        ->and(substr_count($sent[0]->getHtmlBody(), StaffReplyBody::MARKER))->toBe(1)
+        ->and(substr_count($sent[0]->getTextBody(), StaffReplyBody::MARKER))->toBe(1);
+});
+
+it('restores a ticket mail queued before this release', function () {
+    // Unserializing skips the constructor; the property must still be there.
+    foreach ([TicketOpenedMail::class, TicketReplyMail::class] as $class) {
+        $restored = (new ReflectionClass($class))->newInstanceWithoutConstructor();
+
+        expect($restored->staffReplyTo)->toBeNull();
+    }
+});
+
+it('sends the customer every file of an emailed staff reply', function () {
+    Storage::fake('local');
+    Storage::disk('local')->put("ticket-attachments/{$this->ticket->id}/a.log", 'one');
+    Storage::disk('local')->put("ticket-attachments/{$this->ticket->id}/b.log", 'two');
+
+    TicketReply::create([
+        'ticket_id' => $this->ticket->id,
+        'admin' => $this->admin->username,
+        'message' => 'Both logs attached.',
+        'attachment' => "ticket-attachments/{$this->ticket->id}/a.log,ticket-attachments/{$this->ticket->id}/b.log",
+    ]);
+
+    expect((new TicketReplyMail($this->ticket->fresh(), 'Both logs attached.', true))->attachments())->toHaveCount(2);
+});
+
+it('says so in the note when a note-bound email carried files', function () {
+    $raw = "Delivered-To: {$this->replyTo}\r\n"
+        ."From: Jane Agent <jane@staff.example.test>\r\n"
+        ."To: {$this->replyTo}\r\n"
+        ."Subject: Re: [Ticket #{$this->ticket->tid}] Mail delivery is failing\r\n"
+        ."Content-Type: multipart/mixed; boundary=\"OUTER\"\r\n\r\n"
+        ."--OUTER\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"
+        .serQuoted("#note\nSee the log.")."\r\n"
+        ."--OUTER\r\nContent-Type: text/plain; name=\"mail.log\"\r\n"
+        ."Content-Disposition: attachment; filename=\"mail.log\"\r\n"
+        ."Content-Transfer-Encoding: base64\r\n\r\n"
+        .chunk_split(base64_encode('status=sent'))."\r\n--OUTER--\r\n";
+
+    expect(serImport($raw))->toBe('replied')
+        ->and(TicketNote::where('ticket_id', $this->ticket->id)->sole()->message)
+        ->toBe("See the log.\n\n[1 attachment(s) on this email were not kept.]");
+});
+
+it('files a customer mail copied to somebody\'s own plus address as before', function () {
+    $outcome = serImport(serReplyMail('support@pnlcs-test.com', $this->ticket, 'Still failing.', [
+        'From' => 'Aylin Kaya <aylin@example.test>',
+        'Cc' => 'ops+a2026.12@corp.example.test',
+    ]));
+
+    expect($outcome)->toBe('replied')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->client_id)->toBe($this->ticket->client_id);
+});
