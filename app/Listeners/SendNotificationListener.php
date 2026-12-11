@@ -189,10 +189,10 @@ class SendNotificationListener
     }
 
     /**
-     * The staff who asked to hear about new tickets in this ticket's department.
+     * The staff who asked to hear about tickets in this ticket's department.
      *
      * Set on the staff form: the departments a member of staff handles, and
-     * whether new tickets there are emailed to them. Nobody is in a department
+     * whether tickets there are emailed to them. Nobody is in a department
      * until somebody is put there, so the company address alone is told until
      * then, as before. That address is not mailed twice.
      *
