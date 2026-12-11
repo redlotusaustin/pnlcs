@@ -186,7 +186,7 @@ class ModuleServiceProvider extends ServiceProvider
                     continue;
                 }
             } catch (\Throwable $e) {
-                Log::warning('module discovery skipped an unloadable manifest', [
+                Log::warning('Module discovery skipped an unloadable manifest', [
                     'manifest' => $manifestPath,
                     'class' => $class,
                     'error' => $e->getMessage(),
