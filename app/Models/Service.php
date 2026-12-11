@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ServiceStatus;
+use App\Services\BillingCycleChange;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -172,18 +173,23 @@ class Service extends Model
     }
 
     /**
-     * The recurring total this service really bills: its own amount plus
-     * every active addon on the same cycle. Addons billing on another cycle
-     * are skipped, not converted - a normalized guess would show a number
-     * the billing engine never charges.
+     * This service's own amount plus every active addon on the same cycle,
+     * each addon counted once at its amount - the same line the billing
+     * engine invoices for it. Addons billing on another cycle are skipped,
+     * not converted - a normalized guess would show a number the billing
+     * engine never charges.
+     *
+     * Cycles are compared on their normalized key, since the same cycle is
+     * stored with different spellings in different places.
      */
     public function recurringTotalWithAddons(): float
     {
         $total = (float) $this->amount;
+        $cycle = BillingCycleChange::key((string) $this->billing_cycle);
 
         foreach ($this->addons as $addon) {
-            if ($addon->isActive() && $addon->billing_cycle === $this->billing_cycle) {
-                $total += (float) $addon->amount * max(1, (int) $addon->qty);
+            if ($addon->isActive() && BillingCycleChange::key((string) $addon->billing_cycle) === $cycle) {
+                $total += (float) $addon->amount;
             }
         }
 
