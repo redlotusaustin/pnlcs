@@ -10,8 +10,11 @@ use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\TicketDepartment;
 use App\Models\TicketMailLog;
+use App\Models\TicketNote;
 use App\Services\Mail\RawMessageParser;
 use App\Services\Mail\SenderIdentityResolver;
+use App\Services\Mail\StaffReplyBody;
+use App\Services\Mail\StaffReplyToken;
 use App\Support\TicketMailReferences;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -23,6 +26,10 @@ use Illuminate\Support\Str;
  * Subject containing [Ticket #123456] appends a reply to that ticket;
  * anything else opens a new ticket. Auto-replies and mail loops are
  * dropped, unknown senders are rejected unless the department allows them.
+ *
+ * Mail addressed to a signed staff reply address (StaffReplyToken) is a member
+ * of staff answering a notification: published as their reply when the
+ * signature holds, refused outright when it does not.
  */
 class TicketMailImportService
 {
@@ -42,6 +49,8 @@ class TicketMailImportService
         private RawMessageParser $parser,
         private TicketService $tickets,
         private SenderIdentityResolver $identity,
+        private StaffReplyToken $staffTokens,
+        private StaffReplyBody $staffBody,
     ) {}
 
     /**
@@ -125,6 +134,14 @@ class TicketMailImportService
         $tid = preg_match(self::TID_PATTERN, $subject, $m)
             ? $m[1]
             : TicketMailReferences::ticketIdFrom($mail['in_reply_to'] ?? null, $mail['references'] ?? null);
+
+        // Addressed to a signed staff reply address? Then it is a member of
+        // staff answering a notification, or somebody pretending to be - and
+        // either way it is settled here. Before any look at who it is From.
+        $staffToken = $this->staffTokens->extract($mail['headers'] ?? []);
+        if ($staffToken !== null) {
+            return $this->importStaffReply($department, $mail, $staffToken, $tid, $body);
+        }
 
         if ($tid !== null) {
             $ticket = Ticket::where('tid', $tid)->first();
@@ -211,6 +228,69 @@ class TicketMailImportService
         $this->log($department, $mail, "ticket_created:{$ticket->tid}", $sender['email']);
 
         return 'created';
+    }
+
+    /**
+     * A message addressed to a signed staff reply address. Always final:
+     * replied or rejected, never handed on to the customer-reply or new-ticket
+     * paths. A department that accepts unknown senders would otherwise open a
+     * ticket from the refused mail and alert every member of staff, and a
+     * refused staff reply filed as the customer's would put staff words in the
+     * customer's mouth.
+     *
+     * SECURITY - the signature authorizes; From: is not consulted. The ticket
+     * is the one the signature names, and a subject or thread that points at a
+     * different one is a refusal, not a tie to break.
+     *
+     * @param  array{admin_id: int, tid: string, sig: string}  $token
+     * @param  string|null  $threadTid  the ticket the subject or threading headers name, if any
+     */
+    private function importStaffReply(TicketDepartment $department, array $mail, array $token, ?string $threadTid, string $body): string
+    {
+        $ticket = Ticket::where('tid', $token['tid'])->first();
+        $admin = $ticket ? $this->staffTokens->verify($mail['headers'] ?? [], $ticket) : null;
+
+        // A closed ticket takes no emailed staff reply: that is what bounds
+        // how long a forwarded or stolen notification stays useful.
+        if (! $admin
+            || ($threadTid !== null && $threadTid !== $token['tid'])
+            || strcasecmp((string) $ticket->status, 'Closed') === 0) {
+            $this->log($department, $mail, "rejected_staff_token:{$token['tid']}");
+
+            return 'rejected';
+        }
+
+        $reply = $this->staffBody->clean($body);
+
+        // Asked for with "#note", or a body whose quoted trail could not be
+        // told from the answer: kept for colleagues, shown to no customer.
+        // The whole text when nothing clean is left, so no words are lost.
+        if ($reply['note'] || ! $reply['safe']) {
+            TicketNote::create([
+                'ticket_id' => $ticket->id,
+                'admin' => $admin->username,
+                'message' => $reply['text'] !== '' ? $reply['text'] : $body,
+            ]);
+            $this->log($department, $mail, "staff_note_added:{$ticket->tid}:a{$admin->id}");
+
+            return 'replied';
+        }
+
+        $attachment = $this->storeAttachments($ticket, $mail['attachments']);
+
+        $posted = $this->tickets->addReply($ticket, [
+            'admin' => $admin->username,
+            'message' => $reply['text'],
+        ]);
+        if ($attachment) {
+            $posted->update(['attachment' => $attachment]);
+        }
+
+        // isStaffReply: the customer is emailed, the department's staff are not.
+        event(new TicketReplied($ticket->fresh(), $reply['text'], true));
+        $this->log($department, $mail, "staff_reply_added:{$ticket->tid}:a{$admin->id}");
+
+        return 'replied';
     }
 
     /**

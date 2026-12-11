@@ -1,0 +1,412 @@
+<?php
+
+use App\Events\TicketOpened;
+use App\Events\TicketReplied;
+use App\Listeners\ApplyEmailTemplate;
+use App\Mail\TicketOpenedMail;
+use App\Mail\TicketReplyMail;
+use App\Models\Admin;
+use App\Models\AdminRole;
+use App\Models\Client;
+use App\Models\Contact;
+use App\Models\EmailTemplate;
+use App\Models\Setting;
+use App\Models\Ticket;
+use App\Models\TicketDepartment;
+use App\Models\TicketMailLog;
+use App\Models\TicketNote;
+use App\Models\TicketReply;
+use App\Services\Mail\StaffReplyBody;
+use App\Services\Mail\StaffReplyToken;
+use App\Services\TicketMailImportService;
+use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Mail\MailManager;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+
+/*
+ * Answering a ticket by replying to its notification email.
+ *
+ * Staff were already emailed about the tickets of their department; replying
+ * to that email was either lost or opened a junk ticket. Each staff copy now
+ * answers to an address signed for that one member of staff and that one
+ * ticket, and mail arriving at it is published as their reply.
+ *
+ * The signature is the whole authorization. From: is spoofable and staff
+ * addresses are public, so nothing here may come to depend on who a message
+ * says it is from.
+ */
+
+function serAdmin(TicketDepartment $department, array $attributes = []): Admin
+{
+    return Admin::factory()->create(array_merge([
+        'role_id' => AdminRole::factory()->fullAdmin()->create()->id,
+        'username' => 'agent'.uniqid(),
+        'email' => 'agent'.uniqid().'@staff.example.test',
+        'is_disabled' => false,
+        'ticket_notifications' => true,
+        'support_departments' => [$department->id],
+    ], $attributes));
+}
+
+function serTicket(TicketDepartment $department, array $attributes = []): Ticket
+{
+    return Ticket::create(array_merge([
+        'tid' => (string) random_int(100000, 999999),
+        'department_id' => $department->id,
+        'client_id' => Client::factory()->create(['email' => 'aylin'.uniqid().'@example.test'])->id,
+        'name' => 'Aylin Kaya',
+        'email' => 'aylin@example.test',
+        'title' => 'Mail delivery is failing',
+        'message' => 'Nothing leaves the server.',
+        'status' => 'Open',
+        'priority' => 'medium',
+        'last_reply' => now(),
+    ], $attributes));
+}
+
+/** A staff member's reply as their mail client would send it: To the signed address, quoting our notification. */
+function serReplyMail(string $to, Ticket $ticket, string $text, array $overrides = []): string
+{
+    $headers = array_merge([
+        'Delivered-To' => $to,
+        'From' => 'Jane Agent <jane@staff.example.test>',
+        'To' => "Support <{$to}>",
+        'Subject' => "Re: [Ticket #{$ticket->tid}] {$ticket->title}",
+        'Message-ID' => '<'.uniqid().'@staff.example.test>',
+        'Content-Type' => 'text/plain; charset=UTF-8',
+    ], $overrides);
+
+    $raw = '';
+    foreach (array_filter($headers, fn ($value) => $value !== null) as $name => $value) {
+        $raw .= "{$name}: {$value}\r\n";
+    }
+
+    return $raw."\r\n".$text."\r\n";
+}
+
+function serQuoted(string $text): string
+{
+    return $text."\n\nOn Thu, Dec 10, 2026 at 3:04 PM Support <support@pnlcs-test.com> wrote:\n\n"
+        .'> '.StaffReplyBody::MARKER."\n> A new support ticket has been opened.\n> Nothing leaves the server.";
+}
+
+function serImport(string $raw): string
+{
+    return app(TicketMailImportService::class)->importRawMessage(test()->department, $raw);
+}
+
+/** @return list<TicketOpenedMail|TicketReplyMail> the queued copies of a ticket mail, by recipient address */
+function serQueued(string $mailable): array
+{
+    $byAddress = [];
+    Mail::assertQueued($mailable, function ($mail) use (&$byAddress) {
+        $byAddress[$mail->to[0]['address']] = $mail;
+
+        return true;
+    });
+
+    return $byAddress;
+}
+
+beforeEach(function () {
+    Mail::fake();
+    Setting::set('Email', 'office@example.test', 'general');
+    Setting::set(StaffReplyToken::SETTING, '1');
+
+    $this->department = TicketDepartment::factory()->create([
+        'email' => 'support@pnlcs-test.com',
+        'import_active' => true,
+        // The live department accepts unknown senders, which is what makes a
+        // refused staff reply dangerous to hand on: it would open a ticket.
+        'import_allow_unknown' => true,
+    ]);
+    $this->admin = serAdmin($this->department);
+    $this->ticket = serTicket($this->department);
+    $this->replyTo = app(StaffReplyToken::class)->issue($this->admin, $this->ticket);
+});
+
+// ---------------------------------------------------------------------------
+// Outbound: who gets a signed reply address
+// ---------------------------------------------------------------------------
+
+it('signs the reply address of each staff copy of a new ticket, and of no other copy', function () {
+    $colleague = serAdmin($this->department);
+
+    event(new TicketOpened($this->ticket));
+
+    $queued = serQueued(TicketOpenedMail::class);
+
+    expect($queued[$this->admin->email]->staffReplyTo)->toBe($this->replyTo)
+        ->and($queued[$colleague->email]->staffReplyTo)->toBe(app(StaffReplyToken::class)->issue($colleague, $this->ticket))
+        ->and($queued[$colleague->email]->staffReplyTo)->not->toBe($this->replyTo)
+        ->and($queued['office@example.test']->staffReplyTo)->toBeNull()
+        ->and($queued['aylin@example.test']->staffReplyTo)->toBeNull();
+});
+
+it('signs the reply address of each staff copy of a customer reply, and of no other copy', function () {
+    event(new TicketReplied($this->ticket, 'Still failing.', false));
+
+    $queued = serQueued(TicketReplyMail::class);
+
+    expect($queued[$this->admin->email]->staffReplyTo)->toBe($this->replyTo)
+        ->and($queued['office@example.test']->staffReplyTo)->toBeNull();
+});
+
+it('puts the signed address in Reply-To', function () {
+    $mail = new TicketReplyMail($this->ticket, 'Still failing.', false, $this->replyTo);
+
+    $mail->assertHasReplyTo($this->replyTo);
+    expect((new TicketReplyMail($this->ticket, 'Still failing.', false))->envelope()->replyTo)->toBe([]);
+});
+
+it('signs nothing while the feature is off, or for a department without an address', function () {
+    Setting::set(StaffReplyToken::SETTING, '0');
+    event(new TicketOpened($this->ticket));
+    expect(serQueued(TicketOpenedMail::class)[$this->admin->email]->staffReplyTo)->toBeNull();
+
+    Setting::set(StaffReplyToken::SETTING, '1');
+    $this->department->update(['email' => null]);
+    event(new TicketReplied($this->ticket->fresh(), 'Still failing.', false));
+    expect(serQueued(TicketReplyMail::class)[$this->admin->email]->staffReplyTo)->toBeNull();
+});
+
+it('sends a staff copy to that member of staff alone, marked where the reply ends', function () {
+    // Everything that copies ticket mail to somebody else is switched on: a
+    // contact who takes support mail, the copy-everything address and the
+    // template's own copy-to. Any of them would receive the signature.
+    Mail::swap(new MailManager(app()));
+    EmailTemplate::updateOrCreate(['name' => 'Support Ticket Reply', 'language' => 'en'], [
+        'type' => 'support', 'subject' => '', 'message' => '', 'disabled' => false, 'custom' => false, 'copy_to' => 'archive@example.test',
+    ]);
+    Setting::set(ApplyEmailTemplate::COPY_SETTING, 'everything@example.test');
+    Contact::factory()->create(['client_id' => $this->ticket->client_id, 'email' => 'colleague@example.test', 'support_emails' => true]);
+
+    $sent = [];
+    Event::listen(MessageSent::class, function (MessageSent $event) use (&$sent) {
+        $sent[$event->message->getTo()[0]->getAddress()] = $event->message;
+    });
+
+    Mail::to($this->admin->email)->send(new TicketReplyMail($this->ticket, 'Still failing.', false, $this->replyTo));
+    Mail::to('aylin@example.test')->send(new TicketReplyMail($this->ticket, 'We are on it.', true));
+
+    $staff = $sent[$this->admin->email];
+    expect($staff->getReplyTo()[0]->getAddress())->toBe($this->replyTo)
+        ->and($staff->getCc())->toBe([])
+        ->and($staff->getBcc())->toBe([])
+        ->and($staff->getHtmlBody())->toMatch('/<body[^>]*>\s*<p[^>]*>'.preg_quote(StaffReplyBody::MARKER, '/').'/')
+        ->and(ltrim($staff->getTextBody()))->toStartWith(StaffReplyBody::MARKER);
+
+    // The customer's copy is untouched: no signature, no marker, its copies kept.
+    $customer = $sent['aylin@example.test'];
+    expect($customer->getReplyTo())->toBe([])
+        ->and($customer->getHtmlBody())->not->toContain(StaffReplyBody::MARKER)
+        ->and(array_map(fn ($a) => $a->getAddress(), $customer->getCc()))->toBe(['colleague@example.test'])
+        ->and(array_map(fn ($a) => $a->getAddress(), $customer->getBcc()))->toEqualCanonicalizing(['everything@example.test', 'archive@example.test']);
+});
+
+// ---------------------------------------------------------------------------
+// Inbound: a valid signature publishes a staff reply
+// ---------------------------------------------------------------------------
+
+it('publishes an emailed staff reply as that member of staff, and tells the customer only', function () {
+    $outcome = serImport(serReplyMail($this->replyTo, $this->ticket, serQuoted('Restarted the mail service, it is delivering again.')));
+
+    $reply = TicketReply::where('ticket_id', $this->ticket->id)->sole();
+
+    expect($outcome)->toBe('replied')
+        ->and($reply->admin)->toBe($this->admin->username)
+        ->and($reply->message)->toBe('Restarted the mail service, it is delivering again.')
+        ->and($this->ticket->fresh()->status)->toBe('Answered')
+        ->and(TicketMailLog::latest('id')->first()->status)->toBe("staff_reply_added:{$this->ticket->tid}:a{$this->admin->id}");
+
+    $queued = serQueued(TicketReplyMail::class);
+    expect(array_keys($queued))->toBe(['aylin@example.test'])
+        ->and($queued['aylin@example.test']->isStaffReply)->toBeTrue()
+        ->and($queued['aylin@example.test']->replyMessage)->toBe('Restarted the mail service, it is delivering again.')
+        ->and($queued['aylin@example.test']->staffReplyTo)->toBeNull();
+});
+
+it('goes by the signature, not by who the reply says it is from', function () {
+    $outcome = serImport(serReplyMail($this->replyTo, $this->ticket, serQuoted('Sent from my other address.'), [
+        'From' => 'Somebody Else <someone@elsewhere.example.test>',
+    ]));
+
+    expect($outcome)->toBe('replied')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->admin)->toBe($this->admin->username);
+});
+
+it('does not take a staff address in From for a staff reply', function () {
+    $this->department->update(['import_allow_unknown' => false]);
+
+    $outcome = serImport(serReplyMail('support@pnlcs-test.com', $this->ticket, serQuoted('Forged.'), [
+        'From' => "Agent <{$this->admin->email}>",
+    ]));
+
+    expect($outcome)->toBe('rejected')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->count())->toBe(0)
+        ->and($this->ticket->fresh()->status)->toBe('Open');
+});
+
+it('finds the ticket through the signature when the subject lost its number', function () {
+    $outcome = serImport(serReplyMail($this->replyTo, $this->ticket, serQuoted('Fixed.'), ['Subject' => 'Re: your problem']));
+
+    expect($outcome)->toBe('replied')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->message)->toBe('Fixed.');
+});
+
+it('keeps the attachments of an emailed staff reply', function () {
+    Storage::fake('local');
+
+    $raw = "Delivered-To: {$this->replyTo}\r\n"
+        ."From: Jane Agent <jane@staff.example.test>\r\n"
+        ."To: {$this->replyTo}\r\n"
+        ."Subject: Re: [Ticket #{$this->ticket->tid}] Mail delivery is failing\r\n"
+        ."Content-Type: multipart/mixed; boundary=\"OUTER\"\r\n\r\n"
+        ."--OUTER\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"
+        .serQuoted('The log is attached.')."\r\n"
+        ."--OUTER\r\nContent-Type: text/plain; name=\"mail.log\"\r\n"
+        ."Content-Disposition: attachment; filename=\"mail.log\"\r\n"
+        ."Content-Transfer-Encoding: base64\r\n\r\n"
+        .chunk_split(base64_encode('status=sent'))."\r\n--OUTER--\r\n";
+
+    expect(serImport($raw))->toBe('replied');
+
+    $reply = TicketReply::where('ticket_id', $this->ticket->id)->sole();
+    expect($reply->message)->toBe('The log is attached.')
+        ->and($reply->attachment)->toStartWith("ticket-attachments/{$this->ticket->id}/")
+        ->and(Storage::disk('local')->get($reply->attachment))->toBe('status=sent');
+});
+
+// ---------------------------------------------------------------------------
+// Inbound: internal notes
+// ---------------------------------------------------------------------------
+
+it('files a reply that starts with #note as an internal note and emails nobody', function () {
+    $outcome = serImport(serReplyMail($this->replyTo, $this->ticket, serQuoted("#note\nCustomer phoned, waiting on the registrar.")));
+
+    $note = TicketNote::where('ticket_id', $this->ticket->id)->sole();
+
+    expect($outcome)->toBe('replied')
+        ->and($note->admin)->toBe($this->admin->username)
+        ->and($note->message)->toBe('Customer phoned, waiting on the registrar.')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->count())->toBe(0)
+        ->and($this->ticket->fresh()->status)->toBe('Open')
+        ->and(TicketMailLog::latest('id')->first()->status)->toBe("staff_note_added:{$this->ticket->tid}:a{$this->admin->id}");
+
+    Mail::assertNothingQueued();
+});
+
+it('keeps a reply it cannot clean as an internal note instead of showing it to the customer', function () {
+    $body = "Fixed.\n\nAcme Hosting\nA new support ticket has been opened.\nNothing leaves the server.";
+
+    $outcome = serImport(serReplyMail($this->replyTo, $this->ticket, $body));
+
+    expect($outcome)->toBe('replied')
+        ->and(TicketNote::where('ticket_id', $this->ticket->id)->sole()->message)->toBe($body)
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->count())->toBe(0);
+
+    Mail::assertNothingQueued();
+});
+
+// ---------------------------------------------------------------------------
+// Inbound: a token that does not hold is refused, and goes no further
+// ---------------------------------------------------------------------------
+
+it('refuses a reply whose token does not hold: nothing posted, no ticket opened', function (Closure $mail) {
+    $raw = $mail();
+    $tickets = Ticket::count();
+
+    $outcome = serImport($raw);
+
+    expect($outcome)->toBe('rejected')
+        ->and(Ticket::count())->toBe($tickets)
+        ->and(TicketReply::count())->toBe(0)
+        ->and(TicketNote::count())->toBe(0)
+        ->and($this->ticket->fresh()->status)->toBe($this->ticket->status)
+        ->and(TicketMailLog::latest('id')->first()->status)->toStartWith('rejected_staff_token:');
+
+    Mail::assertNothingQueued();
+})->with([
+    'a tampered signature' => [fn () => serReplyMail(
+        preg_replace('/[0-9a-f]{4}@/', 'zzzz@', test()->replyTo), test()->ticket, serQuoted('Forged.')
+    )],
+    'a truncated signature' => [fn () => serReplyMail(
+        preg_replace('/[0-9a-f]{8}@/', '@', test()->replyTo), test()->ticket, serQuoted('Mangled.')
+    )],
+    'a guessed signature under a staff From' => [fn () => serReplyMail(
+        'support+a'.test()->admin->id.'.'.test()->ticket->tid.'.deadbeefdeadbeef@pnlcs-test.com', test()->ticket, serQuoted('Forged.'),
+        ['From' => 'Agent <'.test()->admin->email.'>']
+    )],
+    'a signature for a member of staff who does not exist' => [fn () => serReplyMail(
+        'support+a999999.'.test()->ticket->tid.'.deadbeefdeadbeef@pnlcs-test.com', test()->ticket, serQuoted('Forged.')
+    )],
+    'a ticket number that does not exist' => [fn () => serReplyMail(
+        'support+a'.test()->admin->id.'.000001.deadbeefdeadbeef@pnlcs-test.com', test()->ticket, serQuoted('Forged.'), ['Subject' => 'Hello']
+    )],
+    'a valid token under the subject of another ticket' => [function () {
+        $other = serTicket(test()->department);
+
+        return serReplyMail(test()->replyTo, $other, serQuoted('Wrong thread.'));
+    }],
+    'a disabled member of staff' => [function () {
+        test()->admin->update(['is_disabled' => true]);
+
+        return serReplyMail(test()->replyTo, test()->ticket, serQuoted('I left last month.'));
+    }],
+    'a closed ticket' => [function () {
+        test()->ticket->update(['status' => 'Closed']);
+        test()->ticket->refresh();
+
+        return serReplyMail(test()->replyTo, test()->ticket, serQuoted('One more thing.'));
+    }],
+    'the feature switched off after the notification went out' => [function () {
+        Setting::set(StaffReplyToken::SETTING, '0');
+
+        return serReplyMail(test()->replyTo, test()->ticket, serQuoted('Too late.'));
+    }],
+]);
+
+// ---------------------------------------------------------------------------
+// Mail without a token is handled exactly as before
+// ---------------------------------------------------------------------------
+
+it('still files a customer reply by email as the customer, and tells the staff', function () {
+    $outcome = serImport(serReplyMail('support@pnlcs-test.com', $this->ticket, 'Still failing.', [
+        'From' => 'Aylin Kaya <aylin@example.test>',
+    ]));
+
+    $reply = TicketReply::where('ticket_id', $this->ticket->id)->sole();
+
+    expect($outcome)->toBe('replied')
+        ->and($reply->admin)->toBeEmpty()
+        ->and($reply->client_id)->toBe($this->ticket->client_id)
+        ->and($this->ticket->fresh()->status)->toBe('Customer-Reply')
+        ->and(TicketMailLog::latest('id')->first()->status)->toBe("reply_added:{$this->ticket->tid}");
+
+    $queued = serQueued(TicketReplyMail::class);
+    expect(array_keys($queued))->toEqualCanonicalizing(['office@example.test', $this->admin->email])
+        ->and($queued[$this->admin->email]->isStaffReply)->toBeFalse();
+});
+
+it('still opens a ticket for an unknown sender who wrote to the plain address', function () {
+    $tickets = Ticket::count();
+
+    $outcome = serImport(serReplyMail('support@pnlcs-test.com', $this->ticket, 'Do you sell hosting?', [
+        'From' => 'New Lead <lead@elsewhere.example.test>',
+        'Subject' => 'A question',
+    ]));
+
+    expect($outcome)->toBe('created')
+        ->and(Ticket::count())->toBe($tickets + 1);
+});
+
+it('does not mistake a plus address of the sender\'s own for a token', function () {
+    $outcome = serImport(serReplyMail('support+billing@pnlcs-test.com', $this->ticket, 'Still failing.', [
+        'From' => 'Aylin Kaya <aylin@example.test>',
+    ]));
+
+    expect($outcome)->toBe('replied')
+        ->and(TicketReply::where('ticket_id', $this->ticket->id)->sole()->client_id)->toBe($this->ticket->client_id);
+});
