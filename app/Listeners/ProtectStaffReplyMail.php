@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Listeners;
+
+use App\Services\Mail\StaffReplyBody;
+use Illuminate\Mail\Events\MessageSending;
+
+/**
+ * A staff copy of a ticket email answers to an address signed for one member
+ * of staff (StaffReplyToken): whoever holds that address can publish a reply
+ * to the customer in their name. So this copy goes to that member of staff
+ * and nobody else, and says where their reply ends.
+ *
+ * Runs after ApplyEmailTemplate, which copies ticket mail to the customer's
+ * contacts and to the operator's copy-to addresses - right for the customer's
+ * copy, a handed-over signature on this one. Done on the finished message, so
+ * it holds whatever template shaped it and whoever adds a copy next.
+ */
+class ProtectStaffReplyMail
+{
+    public function handle(MessageSending $event): void
+    {
+        if (empty($event->data['staffReplyTo'])) {
+            return;
+        }
+
+        $event->message->getHeaders()->remove('Cc');
+        $event->message->getHeaders()->remove('Bcc');
+
+        $this->markWhereTheReplyEnds($event);
+    }
+
+    /**
+     * Put the reply marker first in the body. The importer cuts an emailed
+     * reply at it (StaffReplyBody), so everything our notification said stays
+     * out of what the customer is shown. Added here rather than in the views
+     * because an operator's own template replaces the view entirely.
+     */
+    private function markWhereTheReplyEnds(MessageSending $event): void
+    {
+        $message = $event->message;
+        $hint = __('email.ticket_reply.staff_reply_hint');
+
+        $html = $message->getHtmlBody();
+        if (is_string($html) && $html !== '') {
+            $block = view('emails.partials.staff-reply-marker', ['marker' => StaffReplyBody::MARKER, 'hint' => $hint])->render();
+            $marked = preg_replace('/<body\b[^>]*>/i', '$0'.addcslashes($block, '\\$'), $html, 1, $placed);
+            $message->html($placed ? $marked : $block.$html);
+        }
+
+        $text = $message->getTextBody();
+        if (is_string($text) && $text !== '') {
+            $message->text(StaffReplyBody::MARKER."\n".$hint."\n\n".$text);
+        }
+    }
+}

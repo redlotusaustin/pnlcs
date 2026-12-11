@@ -47,6 +47,10 @@ class EventServiceProvider extends ServiceProvider
             // whatever template shapes the rest of it.
             \App\Listeners\SetTicketMailMessageId::class,
             ApplyEmailTemplate::class,
+            // AFTER the template, which adds the copies this takes back off: a
+            // staff copy with a signed reply address goes to that member of
+            // staff alone.
+            \App\Listeners\ProtectStaffReplyMail::class,
             // AFTER the template: the operator's subject is branded too.
             BrandEmailSubject::class,
             // AFTER the subject: the text part is made from the final HTML.

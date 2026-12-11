@@ -21,7 +21,8 @@ class TicketOpenedMail extends Mailable implements ShouldQueue
     public function __construct(
         public Ticket $ticket,
         public bool $isAdmin = false,
-        public bool $byStaff = false
+        public bool $byStaff = false,
+        public ?string $staffReplyTo = null
     ) {
         $this->localizeTo($this->ticket);
     }
@@ -42,7 +43,21 @@ class TicketOpenedMail extends Mailable implements ShouldQueue
         return new Address($email, config('mail.from.name'));
     }
 
-public function envelope(): Envelope
+    /**
+     * A staff copy answers to an address signed for that one member of staff
+     * and this one ticket (StaffReplyToken), so their reply by email is
+     * published as theirs. Every other copy keeps the ordinary reply address.
+     *
+     * @return list<Address>
+     */
+    private function staffReplyAddress(): array
+    {
+        return $this->staffReplyTo
+            ? [new Address($this->staffReplyTo, config('mail.from.name'))]
+            : [];
+    }
+
+    public function envelope(): Envelope
     {
         $tid = $this->ticket->tid ?? $this->ticket->id;
 
@@ -58,6 +73,7 @@ public function envelope(): Envelope
             ? "[Ticket #{$tid}] {$title}"
             : "[Ticket #{$tid}] ".company_name(),
             from: $this->departmentFrom(),
+            replyTo: $this->staffReplyAddress(),
         );
     }
 

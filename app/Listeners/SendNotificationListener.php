@@ -25,6 +25,7 @@ use App\Models\Invoice;
 use App\Models\Setting;
 use App\Models\Ticket;
 use App\Services\AddonManager;
+use App\Services\Mail\StaffReplyToken;
 use App\Services\NotificationService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -163,8 +164,14 @@ class SendNotificationListener
                 if ($adminEmail) {
                     Mail::to($adminEmail)->queue(new TicketOpenedMail($event->ticket, true));
                 }
-                foreach ($this->departmentStaffEmails($event->ticket, $adminEmail) as $staffEmail) {
-                    Mail::to($staffEmail)->queue(new TicketOpenedMail($event->ticket, true));
+                // Each member of staff gets their own copy: its Reply-To is
+                // signed for them and this ticket, so answering the email
+                // answers the ticket (StaffReplyToken). The customer's copy
+                // and the shared company address above carry no such address.
+                foreach ($this->departmentStaffRecipients($event->ticket, $adminEmail) as $staff) {
+                    Mail::to($staff->email)->queue(new TicketOpenedMail(
+                        $event->ticket, true, staffReplyTo: app(StaffReplyToken::class)->issue($staff, $event->ticket),
+                    ));
                 }
             }
         } catch (\Throwable $e) {
@@ -189,16 +196,19 @@ class SendNotificationListener
      * until somebody is put there, so the company address alone is told until
      * then, as before. That address is not mailed twice.
      *
-     * @return list<string>
+     * The staff themselves rather than their addresses: each one's copy is
+     * signed for them, which takes the row, not just where to send it.
+     *
+     * @return list<Admin>
      */
-    private function departmentStaffEmails(Ticket $ticket, ?string $alreadyTold): array
+    private function departmentStaffRecipients(Ticket $ticket, ?string $alreadyTold): array
     {
         if (! $ticket->department_id) {
             return [];
         }
 
         $told = [strtolower(trim((string) $alreadyTold))];
-        $emails = [];
+        $recipients = [];
 
         $staff = Admin::where('is_disabled', false)
             ->where('ticket_notifications', true)
@@ -213,10 +223,10 @@ class SendNotificationListener
             }
 
             $told[] = $address;
-            $emails[] = $admin->email;
+            $recipients[] = $admin;
         }
 
-        return $emails;
+        return $recipients;
     }
 
     public function handleTicketReplied(TicketReplied $event): void
@@ -235,8 +245,10 @@ class SendNotificationListener
                 // hear about the customer's replies to them, using the same
                 // ticket_notifications opt-in and the same deduplication
                 // against the address that was just told.
-                foreach ($this->departmentStaffEmails($event->ticket, $adminEmail) as $staffEmail) {
-                    Mail::to($staffEmail)->queue(new TicketReplyMail($event->ticket, $event->replyMessage, false));
+                foreach ($this->departmentStaffRecipients($event->ticket, $adminEmail) as $staff) {
+                    Mail::to($staff->email)->queue(new TicketReplyMail(
+                        $event->ticket, $event->replyMessage, false, app(StaffReplyToken::class)->issue($staff, $event->ticket),
+                    ));
                 }
             }
         } catch (\Throwable $e) {

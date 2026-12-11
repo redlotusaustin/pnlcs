@@ -321,6 +321,7 @@ return [
         'ticket_id' => 'Ticket-ID',
     ],
     'ticket_reply' => [
+        'staff_reply_hint' => 'Antworten Sie auf diese E-Mail, um dem Kunden zu antworten. Beginnen Sie Ihre Antwort mit #note, wenn sie stattdessen als interne Notiz gespeichert werden soll.',
         'new_reply' => 'Zu Ihrem Support-Ticket ist eine neue Antwort eingegangen.',
         'reply_from' => 'Antwort von',
         'ticket_id' => 'Ticket-ID',

@@ -322,6 +322,7 @@ return [
         'ticket_id' => 'Ticket ID',
     ],
     'ticket_reply' => [
+        'staff_reply_hint' => 'Reply to this email to answer the customer. Start your reply with #note to keep it as an internal note instead.',
         'new_reply' => 'A new reply has been posted to your support ticket.',
         'reply_from' => 'Reply From',
         'ticket_id' => 'Ticket ID',
