@@ -193,3 +193,69 @@ wireBulkButton('ticket-bulk-delete-block', @js(__('admin.tickets.bulk_delete_blo
 </script>
 
 @endsection
+
+@push('scripts')
+<script>
+// Auto-refresh for the ticket list: reload the page on a timer. The choice
+// is remembered (cookie fallback for browsers that refuse localStorage), the
+// countdown beside the picker shows it working, and a ticked bulk selection
+// is put through sessionStorage so the part of it still on the reloaded page
+// is re-ticked. Rows the reload moved to another page lose their tick.
+(function () {
+    var sel = document.getElementById('ticket-autorefresh');
+    if (! sel) return;
+    var KEY = 'pn_tickets_autorefresh';
+    var status = document.getElementById('ticket-autorefresh-status');
+    var timer = null, left = 0;
+
+    function readSetting() {
+        try { var v = localStorage.getItem(KEY); if (v) return v; } catch (e) {}
+        var m = document.cookie.match(/(?:^|;\s*)pn_tickets_autorefresh=(\d+)/);
+        return m ? m[1] : '0';
+    }
+    function writeSetting(v) {
+        try { localStorage.setItem(KEY, v); } catch (e) {}
+        try { document.cookie = KEY + '=' + v + ';path=/;max-age=31536000;SameSite=Lax'; } catch (e) {}
+    }
+    function paint() {
+        if (! status) return;
+        status.textContent = parseInt(sel.value, 10) > 0 ? ('\u00b7 ' + left + 's') : '';
+    }
+    function stop() { if (timer) { clearTimeout(timer); timer = null; } }
+    function tick() {
+        paint();
+        if (--left <= 0) {
+            var ids = Array.prototype.map.call(
+                document.querySelectorAll('.ticket-row-checkbox:checked'),
+                function (cb) { return cb.value; }
+            );
+            try { sessionStorage.setItem('pn_tickets_bulk_selection', JSON.stringify(ids)); } catch (e) {}
+            location.reload();
+            return;
+        }
+        timer = setTimeout(tick, 1000);
+    }
+    function start() {
+        stop();
+        var secs = parseInt(sel.value, 10);
+        if (secs > 0) { left = secs; tick(); } else { paint(); }
+    }
+    // A timer-driven reload stashed the ticked ids; re-tick the rows this page
+    // still renders, once.
+    try {
+        var picked = sessionStorage.getItem('pn_tickets_bulk_selection');
+        if (picked) {
+            sessionStorage.removeItem('pn_tickets_bulk_selection');
+            JSON.parse(picked).forEach(function (id) {
+                var cb = document.querySelector('.ticket-row-checkbox[value="' + id + '"]');
+                if (cb) cb.checked = true;
+            });
+        }
+    } catch (e) {}
+    sel.addEventListener('change', function () { writeSetting(sel.value); start(); });
+    var saved = readSetting();
+    if (sel.querySelector('option[value="' + saved + '"]')) sel.value = saved;
+    start();
+})();
+</script>
+@endpush
