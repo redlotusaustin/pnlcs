@@ -30,6 +30,13 @@ class ContactController extends Controller
 
     public function submit(Request $request)
     {
+        // Signed in, the form opens a ticket for the account and mails the
+        // address typed in: the same door the ticket form closes to an
+        // address nobody has proven.
+        if ($stop = EmailVerificationController::stopUnverifiedTicket()) {
+            return $stop;
+        }
+
         // The honeypot, and the "was this form open long enough" screen when
         // the operator has set one. Answered like a success on purpose: a
         // filler told it was refused retries with the trap left empty, while

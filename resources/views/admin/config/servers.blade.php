@@ -231,51 +231,16 @@
 @push("scripts")
 <script>
 var serverRouteBase = "{{ url('admin/config/servers') }}";
-// Which fields matter for which panel, said in that panel's own words.
+// The generic fallback. Every module declares its own profile on the manifest
+// (ServerFormProfile) and is merged into this table below, so the core keeps no
+// entry per module; what remains here is what an unknown type gets.
 //
-// Proxmox, Panelica and HestiaCP declare their profile on the module manifest
-// (ServerFormProfile) and are merged into this table below; the entries that
-// remain here are the modules that have not moved onto the platform yet.
+// CyberPanel is not a module and has nothing to declare, but a server created
+// before the type list came from the modules still carries it, and such a type
+// stays choosable while a server holds it. Its entry stays here so editing that
+// server shows the port the connection test actually knocks on
+// (ConfigController::defaultServerPort) instead of the generic 8443.
 const SERVER_TYPE_TUNING = {
-    // TODO: move this onto the module manifest (ServerFormProfile), as
-    // upstream's own modules did in 1.36.0 (#621).
-    virtualmin: {
-        port: 10000, username: true,
-        usernameLabel: 'Master admin username', usernamePlaceholder: 'root',
-        passwordLabel: 'Master admin password', passwordPlaceholder: 'Webmin password for that user',
-        hashLabel: 'Not used', hashPlaceholder: 'Virtualmin does not use an API key',
-        hint: '<strong>Virtualmin:</strong> a <strong>master administrator</strong> — <code>root</code>, or a Webmin user with the master-level Virtualmin ACL. A lesser user can reach the API and still cannot create top-level servers, list plans or make login links. Remote API: <code>https://host:10000/virtual-server/remote.cgi</code>.',
-    },
-    cpanel: {
-        port: 2087, username: true,
-        passwordLabel: 'Password', passwordPlaceholder: 'Not needed - the API token is used',
-        hashLabel: 'API Token', hashPlaceholder: 'WHM → Development → Manage API Tokens',
-        hint: '<strong>cPanel/WHM:</strong> username is the WHM account (usually <code>root</code>); create the token under <em>WHM → Development → Manage API Tokens</em> and paste it into the API Token field. Port 2087.',
-    },
-    plesk: {
-        port: 8443, username: true,
-        passwordLabel: 'Admin Password', passwordPlaceholder: 'Not needed - the API key is used',
-        hashLabel: 'API Key', hashPlaceholder: 'Plesk API key (secret key)',
-        hint: '<strong>Plesk:</strong> username is the Plesk administrator (usually <code>admin</code>). Paste a Plesk API key into the API Key field; port 8443.',
-    },
-    directadmin: {
-        port: 2222, username: true,
-        passwordLabel: 'Password', passwordPlaceholder: 'DirectAdmin admin password',
-        hashLabel: 'Login Key', hashPlaceholder: 'Optional - used instead of the password when set',
-        hint: '<strong>DirectAdmin:</strong> username is the admin account, with its password or a login key (the login key wins when both are set), on port 2222.',
-    },
-    aapanel: {
-        port: 8888, username: false, nameservers: false,
-        passwordLabel: @json(__('aapanel.password_label')), passwordPlaceholder: @json(__('aapanel.password_unused')),
-        hashLabel: @json(__('aapanel.api_key')), hashPlaceholder: @json(__('aapanel.api_key_hint')),
-        hint: @json(__('aapanel.server_hint')),
-    },
-    vultr: {
-        port: 443, username: false, nameservers: false,
-        passwordLabel: 'Password', passwordPlaceholder: 'Not used by Vultr',
-        hashLabel: 'API Key', hashPlaceholder: 'Vultr account → API',
-        hint: '',
-    },
     cyberpanel: { port: 8090, username: true, passwordLabel: 'Password', passwordPlaceholder: '', hashLabel: 'Access Hash', hashPlaceholder: '', hint: '' },
     custom: { port: 8443, username: true, passwordLabel: 'Password / API Token', passwordPlaceholder: '', hashLabel: 'Access Hash / API Key', hashPlaceholder: '', hint: '' },
 };

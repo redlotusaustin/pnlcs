@@ -2,15 +2,31 @@
 
 namespace Modules\Servers\Vultr;
 
+use App\Contracts\ModuleManifestInterface;
 use App\Models\Server;
 use App\Models\Service;
+use App\Support\Module\ModuleManifest;
+use App\Support\Module\ServerFormProfile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Modules\Servers\AbstractServerModule;
 
-class VultrModule extends AbstractServerModule
+class VultrModule extends AbstractServerModule implements ModuleManifestInterface
 {
     protected string $apiUrl = 'https://api.vultr.com/v2';
+
+    public function manifest(): ModuleManifest
+    {
+        return new ModuleManifest(serverForm: new ServerFormProfile(
+            username: false,
+            nameservers: false,
+            passwordLabel: 'Password',
+            passwordPlaceholder: 'Not used by Vultr',
+            hashLabel: 'API Key',
+            hashPlaceholder: 'Vultr account → API',
+            port: 443,
+        ));
+    }
 
     public function getModuleName(): string
     {
