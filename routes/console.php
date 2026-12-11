@@ -83,8 +83,10 @@ Schedule::command('pnlcs:domain-sync')
     ->withoutOverlapping(30);
 Schedule::command('pnlcs:payment-reminders')->daily()->at($billing['pnlcs:payment-reminders']);
 Schedule::command('pnlcs:domain-renewal-reminders')->daily()->at('09:15');
-// Acts only on RenewalNoticeDay: what the next billing day will invoice, sent ahead of it.
-Schedule::command('pnlcs:renewal-notice')->daily()->at('09:30');
+// Acts only on RenewalNoticeDay: what the next billing day will invoice, sent
+// ahead of it. In the chain so it moves with BillingRunTime, but past the jobs
+// that bill and charge, because it describes the run rather than performing it.
+Schedule::command('pnlcs:renewal-notice')->daily()->at($billing['pnlcs:renewal-notice']);
 // The registrar float, twice a day. An account that runs dry refuses renewals
 // one customer at a time without ever raising an error.
 Schedule::command('pnlcs:registrar-balance')->twiceDaily(8, 20);

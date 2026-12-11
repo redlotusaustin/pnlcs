@@ -1533,7 +1533,6 @@ return [
     'email_templates' => [
         'from_name' => 'Nazwa nadawcy',
         'from_email' => 'E-mail nadawcy',
-        'from_hint' => 'Zastępuje globalnego nadawcę dla tego szablonu. Pozostaw puste, aby użyć domyślnego systemowego.',
         'subject_tid_warning' => 'Temat szablonu zgłoszenia bez {ticket_id} zrywa wątek: odpowiedzi nie mogą zostać dopasowane do zgłoszenia i utworzą nowe. Zapisano mimo to — dodaj {ticket_id} (np. "[Ticket #{ticket_id}]"), aby zachować wątek.',
         'from_hint' => 'Wysyła tę wiadomość z innego adresu. Nazwa jest używana tylko wtedy, gdy podano adres. Pozostaw puste, aby użyć domyślnego nadawcy (w wiadomościach zgłoszeń - adresu działu, jeśli go ma).',
         'source_builtin' => 'Bez zmian: ta wiadomość jest wysyłana we wbudowanym wyglądzie. Jeśli zmienisz tekst poniżej, zostanie wysłany Twój tekst.',
@@ -4100,7 +4099,6 @@ return [
     'tickets.deleted' => 'Zgłoszenie #:tid zostało usunięte.',
     'tickets.bulk_close' => 'Zamknij zaznaczone',
     'tickets.bulk_close_confirm' => 'Zamknąć :count zgłoszeń? Klienci nie otrzymają e-maila.',
-    'tickets.bulk_closed' => 'Zamknięto :count zgłoszeń.',
     'tickets.bulk_closed' => 'Zamknięto zgłoszenia: :count.',
     'tickets.bulk_delete' => 'Usuń zaznaczone',
     'tickets.bulk_delete_confirm' => 'Usunąć :count zgłoszeń wraz z odpowiedziami, notatkami i załącznikami? Tej operacji nie można cofnąć.',
@@ -4374,7 +4372,6 @@ return [
     'server_sync' => [
         'link_new_service' => '— utwórz nową usługę —',
         'link_help' => 'Wybierz istniejącą usługę zamiast tworzyć nową dla tego konta.',
-        'linked' => 'Połączono :count kont z istniejącymi usługami.',
         'service_already_linked' => 'Usługa #:id jest już połączona z kontem.',
         'link_placeholder' => 'Istniejąca usługa #',
         'linked' => 'Połączono kont z istniejącymi usługami: :count.',

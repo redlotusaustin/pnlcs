@@ -1533,7 +1533,6 @@ return [
     'email_templates' => [
         'from_name' => 'Absendername',
         'from_email' => 'Absender-E-Mail',
-        'from_hint' => 'Überschreibt den globalen Absender für diese Vorlage. Leer lassen für den Systemstandard.',
         'subject_tid_warning' => 'Ein Ticket-Vorlagenbetreff ohne {ticket_id} reißt den Thread ab: Antworten können dem Ticket nicht mehr zugeordnet werden und öffnen neue. Trotzdem gespeichert - fügen Sie {ticket_id} hinzu (z. B. "[Ticket #{ticket_id}]"), um die Zuordnung zu erhalten.',
         'from_hint' => 'Sendet diese E-Mail von einer anderen Adresse. Der Name wird nur verwendet, wenn eine Adresse eingetragen ist. Leer lassen für den Standardabsender (bei Ticket-E-Mails die Adresse der Abteilung, sofern sie eine hat).',
         'source_builtin' => 'Unverändert: Diese E-Mail wird im eingebauten Design versendet. Wenn Sie den Text unten ändern, wird stattdessen Ihr Text gesendet.',
@@ -4094,7 +4093,6 @@ return [
     'tickets.delete' => 'Löschen',
     'tickets.delete_confirm' => 'Dieses Ticket mit Antworten, Notizen und Anhängen löschen? Das kann nicht rückgängig gemacht werden.',
     'tickets.deleted' => 'Ticket #:tid gelöscht.',
-    'tickets.bulk_close' => 'Ausgewählte schließen',
     'tickets.bulk_close_confirm' => ':count Tickets schließen? Es wird keine E-Mail an die Kunden gesendet.',
     'tickets.bulk_closed' => ':count Tickets geschlossen.',
     'tickets.bulk_close' => 'Auswahl schließen',
@@ -4366,9 +4364,6 @@ return [
     'settings.test_email_cancelled' => 'Die Test-E-Mail wurde nicht gesendet: Ein E-Mail-Hook hat sie abgebrochen.',
     'server_sync' => [
         'link_new_service' => '— neuen Service anlegen —',
-        'link_help' => 'Wählen Sie einen bestehenden Service, statt für dieses Konto einen neuen anzulegen.',
-        'linked' => ':count Konten mit bestehenden Services verknüpft.',
-        'service_already_linked' => 'Service #:id ist bereits mit einem Konto verknüpft.',
         'link_placeholder' => 'Bestehender Dienst #',
         'link_help' => 'Wählen Sie einen bestehenden Dienst, statt für dieses Konto einen neuen anzulegen.',
         'linked' => ':count Konten mit bestehenden Diensten verknüpft.',

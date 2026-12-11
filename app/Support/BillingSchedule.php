@@ -53,9 +53,17 @@ final class BillingSchedule
         'pnlcs:apply-late-fees' => 90,
         'pnlcs:auto-terminate' => 120,
         'pnlcs:payment-reminders' => 120,
+        'pnlcs:renewal-notice' => 210,
     ];
 
-    /** Minutes from the start until the last job in the chain has been started. */
+    /**
+     * Minutes from the start until the last job that bills, charges or
+     * suspends has been started - what isUnderWay() guards.
+     *
+     * The renewal notice (+210) is deliberately outside it: it only tells a
+     * customer what the *next* billing day will invoice, so a start time saved
+     * after it has run leaves nothing unfinished and no money unmoved.
+     */
     public const LENGTH_MINUTES = 120;
 
     private const MINUTES_PER_DAY = 1440;

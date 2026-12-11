@@ -157,7 +157,7 @@ it('signs the reply address of each staff copy of a customer reply, and of no ot
 });
 
 it('puts the signed address in Reply-To', function () {
-    $mail = new TicketReplyMail($this->ticket, 'Still failing.', false, $this->replyTo);
+    $mail = new TicketReplyMail($this->ticket, 'Still failing.', false, staffReplyTo: $this->replyTo);
 
     $mail->assertHasReplyTo($this->replyTo);
     expect((new TicketReplyMail($this->ticket, 'Still failing.', false))->envelope()->replyTo)->toBe([]);
@@ -190,7 +190,7 @@ it('sends a staff copy to that member of staff alone, marked where the reply end
         $sent[$event->message->getTo()[0]->getAddress()] = $event->message;
     });
 
-    Mail::to($this->admin->email)->send(new TicketReplyMail($this->ticket, 'Still failing.', false, $this->replyTo));
+    Mail::to($this->admin->email)->send(new TicketReplyMail($this->ticket, 'Still failing.', false, staffReplyTo: $this->replyTo));
     Mail::to('aylin@example.test')->send(new TicketReplyMail($this->ticket, 'We are on it.', true));
 
     $staff = $sent[$this->admin->email];
@@ -523,14 +523,14 @@ it('sends the customer every file of an emailed staff reply', function () {
     Storage::disk('local')->put("ticket-attachments/{$this->ticket->id}/a.log", 'one');
     Storage::disk('local')->put("ticket-attachments/{$this->ticket->id}/b.log", 'two');
 
-    TicketReply::create([
+    $reply = TicketReply::create([
         'ticket_id' => $this->ticket->id,
         'admin' => $this->admin->username,
         'message' => 'Both logs attached.',
         'attachment' => "ticket-attachments/{$this->ticket->id}/a.log,ticket-attachments/{$this->ticket->id}/b.log",
     ]);
 
-    expect((new TicketReplyMail($this->ticket->fresh(), 'Both logs attached.', true))->attachments())->toHaveCount(2);
+    expect((new TicketReplyMail($this->ticket->fresh(), 'Both logs attached.', true, $reply->id))->attachments())->toHaveCount(2);
 });
 
 it('says so in the note when a note-bound email carried files', function () {

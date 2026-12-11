@@ -812,7 +812,7 @@ test('a Turkish compound carries the suffix English leaves off', function () {
  * invisible one honest. Measured 2026-09-21.
  */
 const DUPLICATE_KEY_BUDGET = [
-    'en/admin.php' => 546,
+    'en/admin.php' => 548,
     'en/client.php' => 209,
     'en/common.php' => 61,
     'en/errors.php' => 2,

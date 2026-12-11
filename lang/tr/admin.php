@@ -1523,8 +1523,6 @@ return [
     'email_templates' => [
         'from_name' => 'Gönderen adı',
         'from_email' => 'Gönderen e-postası',
-        'from_hint' => 'Bu şablon için genel göndereni geçersiz kılar. Sistem varsayılanını kullanmak için boş bırakın.',
-        'subject_tid_warning' => '{ticket_id} içermeyen bir bilet şablonu konusu zinciri koparır: yanıtlar biletle eşleştirilemez ve yeni biletler açar. Yine de kaydedildi - zinciri korumak için {ticket_id} ekleyin (örn. "[Ticket #{ticket_id}]").',
         'from_hint' => 'Bu e-postayı farklı bir adresten gönderir. Ad yalnızca bir adres girildiğinde kullanılır. Varsayılan gönderen için boş bırakın (destek talebi e-postalarında, departmanın kendi adresi varsa o adres kullanılır).',
         'subject_tid_warning' => 'Konusunda {ticket_id} bulunmayan bir destek talebi şablonu yanıt zincirini koparır: yanıtlar talebe eşleştirilemez ve yeni talep açar. Yine de kaydedildi — zinciri korumak için {ticket_id} ekleyin (örn. "[Ticket #{ticket_id}]").',
         'source_builtin' => 'Değiştirilmedi: bu e-posta hazır tasarımıyla gider. Aşağıdaki metni değiştirirseniz onun yerine sizin metniniz gönderilir.',
@@ -4100,8 +4098,6 @@ return [
     'tickets.delete_confirm' => 'Bu destek talebi yanıtları, notları ve ekleriyle birlikte silinsin mi? Bu işlem geri alınamaz.',
     'tickets.deleted' => '#:tid numaralı destek talebi silindi.',
     'tickets.bulk_close' => 'Seçilenleri kapat',
-    'tickets.bulk_close_confirm' => ':count bilet kapatılsın mı? Müşterilere e-posta gönderilmez.',
-    'tickets.bulk_closed' => ':count bilet kapatıldı.',
     'tickets.bulk_close_confirm' => ':count destek talebi kapatılsın mı? Müşterilere e-posta gönderilmez.',
     'tickets.bulk_closed' => ':count destek talebi kapatıldı.',
     'tickets.bulk_delete' => 'Seçilenleri sil',
@@ -4372,9 +4368,6 @@ return [
     'settings.test_email_cancelled' => 'Deneme e-postası gönderilmedi: bir e-posta kancası onu iptal etti.',
     'server_sync' => [
         'link_new_service' => '— yeni servis oluştur —',
-        'link_help' => 'Bu hesap için yeni servis oluşturmak yerine mevcut bir servis seçin.',
-        'linked' => ':count hesap mevcut servislere bağlandı.',
-        'service_already_linked' => '#:id numaralı servis zaten bir hesaba bağlı.',
         'link_placeholder' => 'Mevcut hizmet #',
         'link_help' => 'Bu hesap için yeni hizmet oluşturmak yerine mevcut bir hizmet seçin.',
         'linked' => ':count hesap mevcut hizmetlere bağlandı.',

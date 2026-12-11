@@ -78,6 +78,7 @@ test('with nothing configured the chain runs at the times it always has', functi
         'pnlcs:apply-late-fees' => '30 7 * * *',
         'pnlcs:auto-terminate' => '0 8 * * *',
         'pnlcs:payment-reminders' => '0 8 * * *',
+        'pnlcs:renewal-notice' => '30 9 * * *',
     ]);
 });
 
@@ -96,6 +97,7 @@ test('a configured start moves the whole chain and keeps every gap', function ()
         'pnlcs:apply-late-fees' => '30 21 * * *',
         'pnlcs:auto-terminate' => '0 22 * * *',
         'pnlcs:payment-reminders' => '0 22 * * *',
+        'pnlcs:renewal-notice' => '30 23 * * *',
     ]);
 });
 

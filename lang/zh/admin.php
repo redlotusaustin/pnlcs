@@ -1533,7 +1533,6 @@ return [
     'email_templates' => [
         'from_name' => '发件人名称',
         'from_email' => '发件人邮箱',
-        'from_hint' => '覆盖此模板的全局发件人。留空则使用系统默认值。',
         'subject_tid_warning' => '工单模板主题缺少 {ticket_id} 会断开会话：回复将无法匹配回工单并会新建工单。已照常保存——请添加 {ticket_id}（例如 "[Ticket #{ticket_id}]"）以保持会话关联。',
         'from_hint' => '从其他地址发送此邮件。仅在填写了地址时才使用该名称。留空则使用默认发件人（工单邮件使用部门自己的地址，如果部门设置了地址）。',
         'source_builtin' => '未修改：此邮件以内置设计发送。修改下方文本后，将改为发送您的文本。',
@@ -3020,7 +3019,6 @@ return [
         'terminated' => '已终止',
         'title' => '服务',
         'search_placeholder' => '域名、用户名、IP 地址或服务 ID',
-        'total_with_addons' => '含附加项目总额',
         'total_with_addons' => '含附加项总额',
         'unsuspend' => '解除暂停',
         'unsuspend_account' => '解除账户暂停',

@@ -54,8 +54,8 @@ test('the clients list opens on active accounts; ?status=all sees everyone', fun
     $default = $this->actingAs($admin, 'admin')->get(route('admin.clients.index'))->assertOk()->getContent();
     expect($default)->toContain($active->email)
         ->and($default)->not->toContain($closed->email)
-        // The status dropdown says which view this is.
-        ->and($default)->toContain('value="active" selected');
+        // The status tabs say which view this is.
+        ->and($default)->toMatch('#status=active"\s+style="[^"]*font-weight:700#');
 
     $all = $this->actingAs($admin, 'admin')->get(route('admin.clients.index', ['status' => 'all']))->assertOk()->getContent();
     expect($all)->toContain($active->email)
@@ -71,6 +71,6 @@ test('a client search with no status still finds a closed account', function () 
         ->assertOk()->getContent();
 
     expect($found)->toContain($closed->email)
-        // The status dropdown agrees: a search covers every status.
-        ->and($found)->toContain('value="all" selected');
+        // The status tabs agree: a search covers every status.
+        ->and($found)->toMatch('#status=all"\s+style="[^"]*font-weight:700#');
 });
