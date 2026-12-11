@@ -691,13 +691,16 @@ setAdminDarkIcons(document.documentElement.getAttribute("data-theme") === "dark"
 </body>
 </html>
 <script>
-document.addEventListener('DOMContentLoaded',function(){
-    document.querySelectorAll('form').forEach(function(f){
-        f.addEventListener('submit',function(){
-            var btn=f.querySelector('button[type=submit],input[type=submit]');
-            if(btn&&!btn.disabled){btn.disabled=true;btn.classList.add('submitting');
-            setTimeout(function(){btn.disabled=false;btn.classList.remove('submitting');},5000);}
-        });
-    });
+document.addEventListener('submit',function(e){
+    // The pressed control, so its name and value still reach the server.
+    var btn=e.submitter||e.target.querySelector('button[type=submit],input[type=submit]');
+    if(!btn||btn.disabled){return;}
+    setTimeout(function(){
+        // A cancelled submit (an onsubmit confirmation answered "no") posts
+        // nothing, so the button has to stay usable.
+        if(e.defaultPrevented){return;}
+        btn.disabled=true;
+        setTimeout(function(){btn.disabled=false;},5000);
+    },0);
 });
 </script>
