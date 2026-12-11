@@ -618,6 +618,7 @@ return [
         'national_id' => 'National ID number',
         'company' => 'Company',
         'optional' => 'optional',
+        'leave_blank' => 'Leave this field blank',
         'phone' => 'Phone',
     ],
     'form.optional' => 'optional',
