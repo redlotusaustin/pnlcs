@@ -104,4 +104,25 @@ class Ticket extends Model
 
         return $q->whereIn('status', $titles);
     }
+
+    /**
+     * Tickets that have not been closed.
+     *
+     * Deliberately NOT `stillOpen()`. That scope reads
+     * `ticket_statuses.show_active`, which is the operator's answer to a
+     * NARROWER question: what the admin list's "Active" tab shows. The owner's
+     * rule for that tab is Open or Customer-Reply only, so with Answered
+     * excluded a ticket waiting on the customer's own reply is not "active"
+     * there — while still being, plainly, their open ticket, and still the
+     * ticket a fault fence must not duplicate.
+     *
+     * Sharing one flag between the two made the tab's setting silently rewrite
+     * the home-page count and the fence. This is the same expression
+     * `stillOpen()` already falls back to when no status is configured, so it
+     * is the codebase's existing meaning of "open", not a new one.
+     */
+    public function scopeNotClosed($q)
+    {
+        return $q->whereRaw('LOWER(status) <> ?', ['closed']);
+    }
 }
