@@ -55,7 +55,9 @@ test('every status the operator calls open is counted', function () {
         ->assertViewHas('openTickets', 5);
 });
 
-test('a status the operator closes is not counted', function () {
+// `show_active` is the operator's answer to what the admin "Active" tab lists.
+// A ticket taken off that tab is still the customer's open ticket.
+test('a status left off the admin Active tab is still an open ticket', function () {
     [$user, $client] = openCountCustomer();
 
     TicketStatus::query()->delete();
@@ -67,7 +69,7 @@ test('a status the operator closes is not counted', function () {
 
     $this->actingAs($user)->get(route('client.home'))
         ->assertOk()
-        ->assertViewHas('openTickets', 1);
+        ->assertViewHas('openTickets', 2);
 });
 
 test('with no statuses configured the count still means something', function () {

@@ -35,7 +35,11 @@ class HomeController extends Controller
             'serviceCount' => Service::whereIn('client_id', $services)->where('status', ServiceStatus::Active->value)->count(),
             'domainCount' => Domain::whereIn('client_id', $domains)->where('status', DomainStatus::Active->value)->count(),
             'unpaidInvoices' => Invoice::whereIn('client_id', $invoices)->outstanding()->count(),
-            'openTickets' => Ticket::whereIn('client_id', $tickets)->stillOpen()->count(),
+            // notClosed(), not stillOpen(): "Active" in the admin list is the
+            // operator's working queue (Open or Customer-Reply), and a ticket
+            // we have answered is off that queue but is still the customer's
+            // open ticket here.
+            'openTickets' => Ticket::whereIn('client_id', $tickets)->notClosed()->count(),
             // Not a draft: it has not been issued, and its page answers 404.
             'recentInvoices' => Invoice::whereIn('client_id', $invoices)->excludeSettledProformas()
                 ->where('status', '!=', InvoiceStatus::Draft->value)->orderBy('id', 'desc')->limit(5)->get(),
