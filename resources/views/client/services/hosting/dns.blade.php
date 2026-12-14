@@ -60,7 +60,15 @@
 </div>
 
 @if(empty($domains))
+{{-- An empty list has two causes and they need different words: the service
+     really has no domains, or the module could not ask the server at all.
+     Rendering both as "No domains on this service yet." told customers
+     whose server was unreachable that they had never set anything up. --}}
+@if($hostUnavailable ?? false)
+<div class="dz-card"><div class="dz-empty">{{ __('client.hosting.dns.unavailable') }}</div></div>
+@else
 <div class="dz-card"><div class="dz-empty">{{ __('client.hosting.dns.no_domains') }}</div></div>
+@endif
 @else
 
 <div class="dz-card">

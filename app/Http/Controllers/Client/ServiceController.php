@@ -644,6 +644,39 @@ class ServiceController extends Controller
         return $module;
     }
 
+    /**
+     * Whether the module could not ask the server, as opposed to the server
+     * having nothing to report.
+     *
+     * The hosting tabs render an empty list as `hosting.*.no_domains` — "No
+     * domains on this service yet." — and a list that could not be fetched is
+     * also empty, so a customer whose server was unreachable was told they had
+     * never set anything up. The two need different words, and only the module
+     * knows which one it is.
+     *
+     * `hostUnavailable()` is therefore an optional convention, checked the way
+     * this controller already checks `phpMyAdminUrl()` and `hostingFeatures()`:
+     * a module that implements it gets the honest message, and every module
+     * that does not behaves exactly as before. It must answer from what the
+     * panel already knows and must NOT make a call of its own — these tabs are
+     * on a page render.
+     *
+     * Null means "no opinion" and reads as available: silence must not paint a
+     * working service as broken.
+     */
+    private function hostUnavailable(Service $service, ?ServerModuleInterface $module): bool
+    {
+        if ($module === null || ! method_exists($module, 'hostUnavailable')) {
+            return false;
+        }
+
+        try {
+            return $module->hostUnavailable($service) === true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     /** Email accounts tab. */
     public function emails(Service $service)
     {
@@ -760,7 +793,9 @@ class ServiceController extends Controller
         $groups = $module->listDatabases($service);
         $phpMyAdminUrl = method_exists($module, 'phpMyAdminUrl') ? $module->phpMyAdminUrl($service) : null;
 
-        return view('client.services.hosting.databases', compact('service', 'groups', 'phpMyAdminUrl'));
+        $hostUnavailable = $this->hostUnavailable($service, $module);
+
+        return view('client.services.hosting.databases', compact('service', 'groups', 'phpMyAdminUrl', 'hostUnavailable'));
     }
 
     public function storeDatabase(Request $request, Service $service)
@@ -860,7 +895,9 @@ class ServiceController extends Controller
         $policy = $module->subdomainPolicy($service);
         $domains = $module->accountDomains($service);
 
-        return view('client.services.hosting.subdomains', compact('service', 'subdomains', 'policy', 'domains'));
+        $hostUnavailable = $this->hostUnavailable($service, $module);
+
+        return view('client.services.hosting.subdomains', compact('service', 'subdomains', 'policy', 'domains', 'hostUnavailable'));
     }
 
     public function storeSubdomain(Request $request, Service $service)
@@ -916,7 +953,9 @@ class ServiceController extends Controller
         $policy = $module->cronPolicy($service);
         $domains = $module->accountDomains($service);
 
-        return view('client.services.hosting.cron', compact('service', 'cronJobs', 'policy', 'domains'));
+        $hostUnavailable = $this->hostUnavailable($service, $module);
+
+        return view('client.services.hosting.cron', compact('service', 'cronJobs', 'policy', 'domains', 'hostUnavailable'));
     }
 
     public function storeCron(Request $request, Service $service)
@@ -1022,7 +1061,9 @@ class ServiceController extends Controller
         $records = $selected !== '' ? $module->dnsRecords($service, $selected) : [];
         $types = $module->dnsRecordTypes();
 
-        return view('client.services.hosting.dns', compact('service', 'records', 'domains', 'types', 'selected'));
+        $hostUnavailable = $this->hostUnavailable($service, $module);
+
+        return view('client.services.hosting.dns', compact('service', 'records', 'domains', 'types', 'selected', 'hostUnavailable'));
     }
 
     public function storeDns(Request $request, Service $service)
@@ -1104,7 +1145,9 @@ class ServiceController extends Controller
         $policy = $module->backupPolicy($service);
         $domains = $module->accountDomains($service);
 
-        return view('client.services.hosting.backups', compact('service', 'backups', 'policy', 'domains'));
+        $hostUnavailable = $this->hostUnavailable($service, $module);
+
+        return view('client.services.hosting.backups', compact('service', 'backups', 'policy', 'domains', 'hostUnavailable'));
     }
 
     public function storeBackup(Request $request, Service $service)

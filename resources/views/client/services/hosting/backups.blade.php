@@ -49,7 +49,15 @@
 @if(! $policy['enabled'])
 <div class="bk-card"><div class="bk-note"><i class="ri-lock-line"></i>{{ __('client.hosting.backups.plan_disabled') }}</div></div>
 @elseif(empty($domains))
+{{-- An empty list has two causes and they need different words: the service
+     really has no domains, or the module could not ask the server at all.
+     Rendering both as "No domains on this service yet." told customers
+     whose server was unreachable that they had never set anything up. --}}
+@if($hostUnavailable ?? false)
+<div class="bk-card"><div class="bk-empty">{{ __('client.hosting.backups.unavailable') }}</div></div>
+@else
 <div class="bk-card"><div class="bk-empty">{{ __('client.hosting.backups.no_domains') }}</div></div>
+@endif
 @else
 <div class="bk-card">
     <div class="bk-ch"><i class="ri-add-circle-line"></i>{{ __('client.hosting.backups.create_title') }}</div>

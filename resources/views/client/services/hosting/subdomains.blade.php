@@ -48,7 +48,15 @@
 </div>
 
 @if(empty($domains))
+{{-- An empty list has two causes and they need different words: the service
+     really has no domains, or the module could not ask the server at all.
+     Rendering both as "No domains on this service yet." told customers
+     whose server was unreachable that they had never set anything up. --}}
+@if($hostUnavailable ?? false)
+<div class="sd-card"><div class="sd-empty">{{ __('client.hosting.subdomains.unavailable') }}</div></div>
+@else
 <div class="sd-card"><div class="sd-empty">{{ __('client.hosting.subdomains.no_domains') }}</div></div>
+@endif
 @else
 <div class="sd-card">
     <div class="sd-ch"><i class="ri-add-circle-line"></i>{{ __('client.hosting.subdomains.create_title') }}</div>
