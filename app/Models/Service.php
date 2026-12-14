@@ -23,9 +23,15 @@ use Illuminate\Database\Eloquent\Model;
  * `client` is a plain belongsTo; it is listed so the relation reads as a
  * property rather than an undefined one.
  *
+ * The relations are listed for the same reason: larastan resolves none of them
+ * from `belongsTo()` here, so every `$service->server->type` in the server
+ * modules reports as an undefined property and buries the real findings.
+ *
  * @property Collection<int, ServiceAddon> $addons
  * @property array|null $module_data
  * @property-read ?Client $client
+ * @property-read ?Server $server
+ * @property-read ?Product $product
  */
 class Service extends Model
 {
