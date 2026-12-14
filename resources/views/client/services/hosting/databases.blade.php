@@ -59,7 +59,15 @@
 </div>
 
 @if($domains->isEmpty())
+{{-- An empty list has two causes and they need different words: the service
+     really has no domains, or the module could not ask the server at all.
+     Rendering both as "No domains on this service yet." told customers
+     whose server was unreachable that they had never set anything up. --}}
+@if($hostUnavailable ?? false)
+<div class="db-card"><div class="db-empty">{{ __('client.hosting.databases.unavailable') }}</div></div>
+@else
 <div class="db-card"><div class="db-empty">{{ __('client.hosting.databases.no_domains') }}</div></div>
+@endif
 @else
 {{-- Create database --}}
 <div class="db-card">

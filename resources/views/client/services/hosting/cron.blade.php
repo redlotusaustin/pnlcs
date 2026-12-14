@@ -68,7 +68,15 @@
 @endif
 
 @if(empty($domains))
+{{-- An empty list has two causes and they need different words: the service
+     really has no domains, or the module could not ask the server at all.
+     Rendering both as "No domains on this service yet." told customers
+     whose server was unreachable that they had never set anything up. --}}
+@if($hostUnavailable ?? false)
+<div class="cr-card"><div class="cr-empty">{{ __('client.hosting.cron.unavailable') }}</div></div>
+@else
 <div class="cr-card"><div class="cr-empty">{{ __('client.hosting.cron.no_domains') }}</div></div>
+@endif
 @elseif(! $policy['enabled'])
 <div class="cr-card"><div class="cr-note"><i class="ri-lock-line"></i>{{ __('client.hosting.cron.plan_disabled') }}</div></div>
 @else
