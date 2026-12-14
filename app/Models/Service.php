@@ -9,7 +9,23 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
+ * `module_data` and `client` are annotated because static analysis gets both
+ * wrong, and wrong in a way that hides real defects behind noise.
+ *
+ * larastan reads the DB column for `module_data` (a JSON text column) and
+ * misses the `array` cast, because that cast is declared in the `casts()`
+ * METHOD rather than the older `$casts` property. It therefore reports every
+ * `is_array($service->module_data)` in the codebase as "always false" and any
+ * function guarding on it as unreachable — eleven such errors in
+ * modules/Shared/Hosting alone, none of them real. A review on 2026-12-14 had
+ * to fall back on the test suite to tell which half of the analyzer to believe.
+ *
+ * `client` is a plain belongsTo; it is listed so the relation reads as a
+ * property rather than an undefined one.
+ *
  * @property Collection<int, ServiceAddon> $addons
+ * @property array|null $module_data
+ * @property-read ?Client $client
  */
 class Service extends Model
 {
